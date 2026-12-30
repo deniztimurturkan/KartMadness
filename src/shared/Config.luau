@@ -15,7 +15,7 @@ return {
 	drift = {
 		minSpeed = 30,
 		minSteer = 0.3,
-		turnRate = 1.4,
+		turnRate = 1.9,
 		steerInfluence = 0.7,
 		grip = 5,
 		tiers = {

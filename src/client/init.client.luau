@@ -36,6 +36,7 @@ rayParams.FilterType = Enum.RaycastFilterType.Exclude
 rayParams.FilterDescendantsInstances = { ball, kart.model }
 
 local yaw = 0
+local cameraYaw = 0
 local forwardSpeed = 0
 local visualNormal = Vector3.yAxis
 local hop = 0
@@ -46,13 +47,14 @@ local function reset()
 	ball.CFrame = CFrame.new(START)
 	ball.AssemblyLinearVelocity = Vector3.zero
 	ball.AssemblyAngularVelocity = Vector3.zero
-	yaw, forwardSpeed, turn, slide = 0, 0, 0, 0
+	yaw, cameraYaw, forwardSpeed, turn, slide = 0, 0, 0, 0, 0
 	boost, drift = Boost.new(), Drift.new()
 end
 
 RunService.PreSimulation:Connect(function(dt: number)
 	local input = Input.read()
 	if input.reset or ball.Position.Y < -30 then
+		print("[kart] reset:", if input.reset then "reset button" else "fell off", ball.Position)
 		reset()
 		return
 	end
@@ -78,6 +80,10 @@ RunService.PreSimulation:Connect(function(dt: number)
 	local reward = Drift.step(drift, Config.drift, input.drift, input.steer, forwardSpeed, grounded, dt)
 	if reward then
 		Boost.apply(boost, reward.duration, reward.strength)
+	end
+	if wasDrifting and drift.direction == 0 then
+		local why = if input.drift then "too slow" else "drift key not held"
+		print("[kart] drift ended:", why, "speed", math.round(forwardSpeed), "at", ball.Position)
 	end
 	if not wasDrifting and drift.direction ~= 0 then
 		hop = 1
@@ -109,7 +115,6 @@ RunService.PreSimulation:Connect(function(dt: number)
 end)
 
 local camera = workspace.CurrentCamera
-local cameraYaw = 0
 
 RunService:BindToRenderStep("KartView", Enum.RenderPriority.Camera.Value, function(dt: number)
 	local heading = CFrame.Angles(0, yaw, 0).LookVector
