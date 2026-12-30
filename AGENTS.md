@@ -18,3 +18,7 @@ Source of truth for design: `Kart-Madness-Design-Plan.pdf`; `docs/` is its worki
     tools\selene src
     tools\rojo build -o build/KartMadness.rbxl
     tools\rojo serve
+
+## Git
+- After each change that passes tests and lint, commit and push to `origin main`.
+- Keep anything not playtested marked as untested in `PROGRESS.md`.
