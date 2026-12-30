@@ -1,0 +1,17 @@
+return {
+	cream = Color3.fromHex("#FFF6E9"),
+	butter = Color3.fromHex("#FFE9A0"),
+	peach = Color3.fromHex("#FFC9B0"),
+	apricot = Color3.fromHex("#FFB88C"),
+	blush = Color3.fromHex("#FFB3C7"),
+	bubblegum = Color3.fromHex("#FF8FB1"),
+	lavender = Color3.fromHex("#CDB8FF"),
+	periwinkle = Color3.fromHex("#A9B8FF"),
+	sky = Color3.fromHex("#B7E3FF"),
+	aqua = Color3.fromHex("#9EE6E0"),
+	mint = Color3.fromHex("#B5EAC7"),
+	pistachio = Color3.fromHex("#D3EDA6"),
+	cocoa = Color3.fromHex("#8A5A44"),
+	plum = Color3.fromHex("#5B3A5E"),
+	ink = Color3.fromHex("#3D2C4A"),
+}
