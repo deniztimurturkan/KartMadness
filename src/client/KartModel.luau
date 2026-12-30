@@ -5,12 +5,18 @@ local Palette = require(ReplicatedStorage.Shared.Palette)
 
 local KartModel = {}
 
-local SPARK_COLORS = { Palette.mint, Palette.butter, Palette.bubblegum }
+local SPARK_COLORS = {
+	[0] = Palette.cream,
+	[1] = Palette.mint,
+	[2] = Palette.butter,
+	[3] = Palette.bubblegum,
+}
 -- Each drift tier throws more and bigger sparks, plus more sparkles.
 local TIERS = {
-	{ rate = 35, size = 0.4, speed = 8, sparkles = 0 },
-	{ rate = 70, size = 0.6, speed = 11, sparkles = 14 },
-	{ rate = 130, size = 0.85, speed = 15, sparkles = 35 },
+	[0] = { rate = 18, size = 0.25, speed = 5, sparkles = 0 }, -- drifting, no level yet
+	[1] = { rate = 35, size = 0.4, speed = 8, sparkles = 0 },
+	[2] = { rate = 70, size = 0.6, speed = 11, sparkles = 14 },
+	[3] = { rate = 130, size = 0.85, speed = 15, sparkles = 35 },
 }
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 local STAR = "rbxasset://textures/particles/sparkles_main.dds"
@@ -135,9 +141,9 @@ function KartModel.new()
 
 	local kart = { model = model }
 
-	-- tier 0 hides the sparks.
-	function kart.setSparks(tier: number)
-		local style = TIERS[tier]
+	-- nil hides the sparks (not drifting).
+	function kart.setSparks(tier: number?)
+		local style = if tier then TIERS[tier] else nil
 		for index, emitter in sparks do
 			local star = sparkles[index]
 			emitter.Enabled = style ~= nil

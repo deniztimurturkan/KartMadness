@@ -132,7 +132,7 @@ RunService:BindToRenderStep("KartView", Enum.RenderPriority.Camera.Value, functi
 	kart.model:PivotTo(CFrame.lookAlong(position, forward, visualNormal) * CFrame.Angles(0, slide, 0))
 
 	local tier = if drift.direction ~= 0 then Drift.tier(Config.drift, drift.charge) else 0
-	kart.setSparks(tier)
+	kart.setSparks(if drift.direction ~= 0 then tier else nil)
 	kart.setTerrain(if math.abs(forwardSpeed) > 8 then terrain else nil)
 	hud.update(forwardSpeed, tier)
 
