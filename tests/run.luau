@@ -102,5 +102,87 @@ test("a weaker boost never replaces a stronger one", function()
 	assert(state.timeLeft == 0 and state.strength == 0)
 end)
 
+local Maps = require("../src/shared/Maps")
+local Track = require("../src/shared/Track")
+local Race = require("../src/shared/Race")
+local Bot = require("../src/shared/Bot")
+
+for _, id in Maps.order do
+	local map = Maps[id]
+	local track = Track.new(map)
+	test(id .. ": turns, slopes and spacing are drivable", function()
+		local tightest, steepest = math.huge, 0
+		for i, sample in track.samples do
+			local following = track.samples[i % track.count + 1]
+			tightest = math.min(tightest, sample.radius)
+			steepest = math.max(steepest, math.abs(following.y - sample.y) / track.spacing)
+		end
+		print(`  {id}: tightest radius {math.floor(tightest)}, steepest {math.round(steepest * 1000) / 10}%`)
+		assert(tightest > map.width / 2 + map.shoulder, "inner rail would fold: " .. tightest)
+		assert(steepest < 0.14, "too steep: " .. steepest)
+	end)
+	test(id .. ": road never crosses or touches itself", function()
+		local clear = map.width + map.shoulder * 2
+		for i, a in track.samples do
+			for j, b in track.samples do
+				local apart = math.min(math.abs(a.s - b.s), track.length - math.abs(a.s - b.s))
+				if apart > clear * 2.5 then
+					local distance = math.sqrt((a.x - b.x) ^ 2 + (a.z - b.z) ^ 2)
+					assert(distance > clear, `samples {i} and {j} are {distance} apart`)
+				end
+			end
+		end
+	end)
+	for key, difficulty in Bot.difficulties do
+		test(`{id}: {key} bots finish three laps`, function()
+			local state = 7
+			local function random()
+				state = (state * 48271) % 2147483647
+				return state / 2147483647
+			end
+			local blocks = {}
+			for _, block in map.blocks do
+				table.insert(blocks, { s = block[1] * track.length, side = block[2] * map.width / 2 })
+			end
+			for _, profile in Bot.roster do
+				local bot = Bot.new(profile, difficulty, random)
+				local start = track.length - 40
+				local x, y, z, yaw = Track.point(track, start, 0)
+				bot.x, bot.y, bot.z, bot.yaw = x, y, z, yaw
+				local racer = Race.new(track.length)
+				racer.s = start
+				local time = 0
+				while not racer.finishTime and time < 400 do
+					time += DT
+					Race.update(
+						racer,
+						Bot.step(bot, Track, Physics, Config, track, blocks, 0, random, DT),
+						time
+					)
+				end
+				assert(racer.finishTime, profile.name .. " never finished, lap " .. racer.lap)
+				if profile.name == "Mochi" then
+					print(`  {id} {key}: Mochi lap about {math.round(racer.finishTime / 3)} s`)
+				end
+			end
+		end)
+	end
+end
+
+test("cutting the track gives no lap", function()
+	local racer = Race.new(800)
+	for _, s in { 790, 10, 790, 10, 450, 5 } do
+		Race.update(racer, s, 1)
+	end
+	assert(racer.lap == 0)
+end)
+test("full laps count and finish", function()
+	local racer = Race.new(800)
+	for step = 1, 3 * 80 + 1 do
+		Race.update(racer, (step * 10) % 800, step)
+	end
+	assert(racer.lap == 3 and racer.finishTime == 240)
+end)
+
 print(`{passed} passed, {failed} failed`)
 process.exit(if failed == 0 then 0 else 1)
