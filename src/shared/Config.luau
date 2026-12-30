@@ -27,8 +27,8 @@ return {
 	boostPad = { duration = 0.8, strength = 0.35 },
 	surfaces = {
 		road = { speed = 1, grip = 9 },
-		sand = { speed = 0.7, grip = 8 },
-		mud = { speed = 0.45, grip = 9 },
+		sand = { speed = 0.7, grip = 8, drift = false },
+		mud = { speed = 0.45, grip = 9, drift = false },
 		ice = { speed = 1, grip = 1.2 },
 	},
 }

@@ -22,6 +22,7 @@ mint 0.9 s -> 0.55 s +25% / yellow 1.8 s -> 1.0 s +30% / pink 2.8 s -> 1.5 s +35
 
 ## Surfaces
 Sand slows, mud slows a lot, ice slides, boost pads give a short burst.
+No drifting on sand or mud (no boost if a drift is cut off there). Ice and water allow it.
 
 ## Karts (price; speed/accel/handling/drift, 1-5)
 Biscuit Buggy free 3/3/3/3; Cloud Puff 500 2/3/5/3; Jelly Bean 1200 3/4/3/4; Waffle Wagon 2400 5/3/3/4;

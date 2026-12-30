@@ -25,9 +25,16 @@ function Drift.step(
 	steer: number,
 	speed: number,
 	grounded: boolean,
-	dt: number
+	dt: number,
+	allowed: boolean?
 )
 	local reward = nil
+	-- Rough ground ends a drift with no boost, and none can start there.
+	if allowed == false then
+		state.direction, state.charge = 0, 0
+		state.wasHeld = held
+		return nil
+	end
 	if state.direction == 0 then
 		if held and grounded and speed >= config.minSpeed and math.abs(steer) >= config.minSteer then
 			state.direction = if steer > 0 then 1 else -1

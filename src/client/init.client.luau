@@ -77,12 +77,16 @@ RunService.PreSimulation:Connect(function(dt: number)
 	forwardSpeed = velocity:Dot(forward)
 
 	local wasDrifting = drift.direction ~= 0
-	local reward = Drift.step(drift, Config.drift, input.drift, input.steer, forwardSpeed, grounded, dt)
+	local reward =
+		Drift.step(drift, Config.drift, input.drift, input.steer, forwardSpeed, grounded, dt, surface.drift)
 	if reward then
 		Boost.apply(boost, reward.duration, reward.strength)
 	end
 	if wasDrifting and drift.direction == 0 then
-		local why = if input.drift then "too slow" else "drift key not held"
+		local why = if surface.drift == false
+			then "rough ground"
+			elseif input.drift then "too slow"
+			else "drift key not held"
 		print("[kart] drift ended:", why, "speed", math.round(forwardSpeed), "at", ball.Position)
 	end
 	if not wasDrifting and drift.direction ~= 0 then
