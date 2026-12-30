@@ -40,6 +40,7 @@ local cameraYaw = 0
 local forwardSpeed = 0
 local visualNormal = Vector3.yAxis
 local hop = 0
+local terrain: string? = nil -- surface under the wheels, nil when airborne
 local turn = 0 -- current yaw rate, eased so drifts do not snap
 local slide = 0 -- visual drift angle
 
@@ -64,6 +65,7 @@ RunService.PreSimulation:Connect(function(dt: number)
 	local normal = if hit then hit.Normal else Vector3.yAxis
 	local surfaceName = hit and hit.Instance:GetAttribute("Surface")
 	local surface = Config.surfaces[surfaceName or "road"]
+	terrain = if grounded then surfaceName or "road" else nil
 	if hit and hit.Instance:GetAttribute("Boost") then
 		Boost.apply(boost, Config.boostPad.duration, Config.boostPad.strength)
 	end
@@ -131,6 +133,7 @@ RunService:BindToRenderStep("KartView", Enum.RenderPriority.Camera.Value, functi
 
 	local tier = if drift.direction ~= 0 then Drift.tier(Config.drift, drift.charge) else 0
 	kart.setSparks(tier)
+	kart.setTerrain(if math.abs(forwardSpeed) > 8 then terrain else nil)
 	hud.update(forwardSpeed, tier)
 
 	cameraYaw += (yaw - cameraYaw) * (1 - math.exp(-8 * dt))
