@@ -93,6 +93,12 @@ RunService.PreSimulation:Connect(function(dt: number)
 			grip = math.min(grip, Config.drift.grip)
 		end
 		local lateral = Physics.lateral(velocity:Dot(right), grip, dt)
+		-- While drifting, carry the speed round the turn instead of bleeding it off sideways.
+		if drift.direction ~= 0 then
+			local turned = CFrame.Angles(0, yaw, 0).LookVector
+			forward = (turned - normal * turned:Dot(normal)).Unit
+			right = forward:Cross(normal).Unit
+		end
 		forwardSpeed = Physics.forward(Config.kart, surface, forwardSpeed, input.throttle, boost.strength, dt)
 		-- The small push along -normal keeps the ball on the ground over crests.
 		ball.AssemblyLinearVelocity = forward * forwardSpeed + right * lateral - normal * 2
