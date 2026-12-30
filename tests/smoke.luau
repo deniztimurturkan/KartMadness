@@ -325,7 +325,7 @@ for _, id in Maps.order do
 	local count = 0
 	for _, part in balls do
 		local model = part.Parent
-		if model and model.Name == "Track" then
+		if model and model.Name == "Track" and model.Parent then
 			count += 1
 		end
 	end
