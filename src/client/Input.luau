@@ -33,13 +33,13 @@ end
 
 function Input.read()
 	local touch = Input.touch
-	local throttle, steer = 0, 0
+	local gas, brake, steer = 0, 0, 0
 
 	if down(Key.W, Key.Up) then
-		throttle += 1
+		gas = 1
 	end
 	if down(Key.S, Key.Down) then
-		throttle -= 1
+		brake = 1
 	end
 	if down(Key.D, Key.Right) or touch.right then
 		steer += 1
@@ -53,12 +53,15 @@ function Input.read()
 			if object.KeyCode == Key.Thumbstick1 and math.abs(object.Position.X) > DEADZONE then
 				steer += object.Position.X
 			elseif object.KeyCode == Key.ButtonR2 then
-				throttle += object.Position.Z
+				gas = math.max(gas, object.Position.Z)
 			elseif object.KeyCode == Key.ButtonL2 then
-				throttle -= object.Position.Z
+				brake = math.max(brake, object.Position.Z)
 			end
 		end
 	end
+
+	-- Brake wins over gas, so S slows you even while W is still held.
+	local throttle = if brake > 0.05 then -brake else gas
 
 	-- Touch drives automatically unless braking.
 	if UserInputService.PreferredInput == Enum.PreferredInput.Touch then
