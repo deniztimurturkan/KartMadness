@@ -14,6 +14,7 @@ Source of truth for design: `Kart-Madness-Design-Plan.pdf`; `docs/` is its worki
 
 ## Checks (PowerShell, from the project folder)
     tools\lune run tests/run
+    tools\lune run tests/smoke
     tools\stylua src tests
     tools\selene src
     tools\rojo build -o build/KartMadness.rbxl

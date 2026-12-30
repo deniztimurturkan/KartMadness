@@ -1,0 +1,297 @@
+-- Builds a track and its scenery from simple shapes. Everything is local to this player.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Lighting = game:GetService("Lighting")
+
+local Palette = require(ReplicatedStorage.Shared.Palette)
+local Track = require(ReplicatedStorage.Shared.Track)
+local Scenery = require(script.Parent.Scenery)
+
+local MapBuilder = {}
+
+local THEMES = {
+	dunes = {
+		road = Palette.cream,
+		shoulder = Palette.peach,
+		floor = Palette.apricot,
+		rail = Palette.blush,
+		clock = 17.2,
+		ambient = Color3.fromRGB(160, 125, 135),
+		haze = Palette.blush,
+		density = 0.28,
+	},
+	jungle = {
+		road = Palette.peach,
+		shoulder = Palette.pistachio,
+		floor = Palette.mint,
+		rail = Palette.cocoa,
+		clock = 8.4,
+		ambient = Color3.fromRGB(130, 155, 145),
+		haze = Palette.mint,
+		density = 0.34,
+	},
+	reef = {
+		road = Palette.sky,
+		shoulder = Palette.cream,
+		floor = Palette.periwinkle,
+		rail = Palette.lavender,
+		clock = 7,
+		ambient = Color3.fromRGB(140, 150, 185),
+		haze = Palette.sky,
+		density = 0.25,
+	},
+}
+
+local function inside(range, fraction: number): boolean
+	return range ~= nil and fraction >= range[1] and fraction <= range[2]
+end
+
+local function light(theme)
+	Lighting.ClockTime = theme.clock
+	Lighting.Brightness = 2.2
+	Lighting.Ambient = theme.ambient
+	Lighting.OutdoorAmbient = theme.ambient:Lerp(Palette.cream, 0.3)
+	Lighting.EnvironmentDiffuseScale = 0.4
+
+	for _, name in { "KartAtmosphere", "KartColor", "KartBloom" } do
+		local old = Lighting:FindFirstChild(name)
+		if old then
+			old:Destroy()
+		end
+	end
+	local atmosphere = Instance.new("Atmosphere")
+	atmosphere.Name = "KartAtmosphere"
+	atmosphere.Density = theme.density
+	atmosphere.Color = theme.haze
+	atmosphere.Decay = theme.haze:Lerp(Palette.lavender, 0.5)
+	atmosphere.Haze = 1.2
+	atmosphere.Parent = Lighting
+
+	local color = Instance.new("ColorCorrectionEffect")
+	color.Name = "KartColor"
+	color.Saturation = 0.12
+	color.Contrast = 0.04
+	color.Parent = Lighting
+
+	local bloom = Instance.new("BloomEffect")
+	bloom.Name = "KartBloom"
+	bloom.Intensity = 0.35
+	bloom.Threshold = 1.6
+	bloom.Parent = Lighting
+end
+
+function MapBuilder.build(id: string, map)
+	local theme = THEMES[id]
+	local track = Track.new(map)
+	local model = Instance.new("Model")
+	model.Name = "Track"
+
+	local make = Scenery.maker(model)
+	local half = map.width / 2
+	local outer = half + map.shoulder
+	local floorTop = if map.tunnel then -52 else -5
+
+	local n = track.count
+	-- Half-width to the wall at each sample: narrow on the bridge and in the tunnel, tapered between.
+	local edges = {}
+	for i = 1, n do
+		local narrow = 0
+		for offset = -6, 6 do
+			local fraction = ((i - 1 + offset) % n) / n
+			if inside(map.tunnel, fraction) or inside(map.bridge, fraction) then
+				narrow += 1 / 13
+			end
+		end
+		edges[i] = outer + (half + 8 - outer) * narrow
+	end
+	for i, a in track.samples do
+		local b = track.samples[i % n + 1]
+		local fraction = (i - 1) / n
+		local from, to = Vector3.new(a.x, a.y, a.z), Vector3.new(b.x, b.y, b.z)
+		local middle = CFrame.lookAt((from + to) / 2, to)
+		local length = (to - from).Magnitude
+		local turn = math.abs((b.yaw - a.yaw + math.pi) % (2 * math.pi) - math.pi)
+		local tunnel = inside(map.tunnel, fraction)
+		local bridge = inside(map.bridge, fraction)
+		local icy = false
+		for _, range in map.ice do
+			icy = icy or inside(range, fraction)
+		end
+
+		local color = if i % 2 == 0 then theme.road else theme.road:Lerp(Palette.cream, 0.18)
+		if icy then
+			color = Palette.periwinkle
+		elseif bridge then
+			color = if i % 2 == 0 then Palette.cocoa else Palette.cocoa:Lerp(Palette.apricot, 0.35)
+		end
+		local road = make.part(
+			Vector3.new(map.width, 1, length + half * turn + 0.3),
+			middle * CFrame.new(0, -0.5, 0),
+			color
+		)
+		if icy then
+			road:SetAttribute("Surface", "ice")
+			road.Material = Enum.Material.Ice
+		end
+
+		local edge = math.max(edges[i], edges[i % n + 1])
+		-- On land the verge reaches down to the floor so hills look solid.
+		local depth = if map.tunnel or bridge then 2 else math.max(2, (a.y + b.y) / 2 - floorTop)
+		local verge = make.part(
+			Vector3.new(edge * 2, depth, length + edge * turn + 0.3),
+			middle * CFrame.new(0, -0.2 - depth / 2, 0),
+			if bridge then Palette.cocoa else theme.shoulder
+		)
+		if not bridge and not tunnel then
+			verge:SetAttribute("Surface", map.shoulderSurface)
+		end
+
+		for _, side in { -1, 1 } do
+			local function offset(sample, distance)
+				return Vector3.new(
+					sample.x - sample.tz * distance * side,
+					sample.y,
+					sample.z + sample.tx * distance * side
+				)
+			end
+			local function strip(
+				distance,
+				size: Vector2,
+				lift: number,
+				stripColor: Color3,
+				fixed: boolean?
+			): Part
+				local inset = edge - distance
+				local p = offset(a, if fixed then distance else edges[i] - inset)
+				local q = offset(b, if fixed then distance else edges[i % n + 1] - inset)
+				return make.part(
+					Vector3.new(size.X, size.Y, (q - p).Magnitude + 0.2),
+					CFrame.lookAt((p + q) / 2, q) * CFrame.new(0, lift, 0),
+					stripColor
+				)
+			end
+			local curb = strip(
+				half + 0.8,
+				Vector2.new(1.6, 0.8),
+				0.1,
+				if i % 2 == 0 then Palette.bubblegum else Palette.cream,
+				true
+			)
+			curb.CanCollide = false
+			curb.CanQuery = false
+			local rail = strip(edge - 0.5, Vector2.new(1.4, 1.2), 2.4, theme.rail)
+			rail.CanQuery = false
+			-- A tall unseen wall behind the rail keeps karts on the track.
+			local wall = strip(edge - 0.5, Vector2.new(1, 8), 3.5, theme.rail)
+			wall.Transparency = 1
+			wall.CanQuery = false
+			if i % 3 == 0 then
+				local at = offset(a, edge - 0.5)
+				make.decor(Vector3.new(1.2, 3.2, 1.2), CFrame.new(at + Vector3.new(0, 1.3, 0)), Palette.cream)
+			end
+			if bridge and i % 6 == 0 then
+				local at = offset(a, edge - 2)
+				local drop = a.y - floorTop
+				make.decor(
+					Vector3.new(3, drop, 3),
+					CFrame.new(at.X, floorTop + drop / 2, at.Z),
+					Palette.cocoa
+				)
+			end
+		end
+
+		if tunnel and i % 2 == 0 then
+			Scenery.tunnelRib(
+				make,
+				CFrame.lookAt(from, from + Vector3.new(a.tx, 0, a.tz)),
+				edge,
+				length * 2,
+				i % 8 == 0
+			)
+		end
+	end
+
+	local function placed(fraction: number, side: number)
+		local x, y, z, yaw = Track.point(track, fraction * track.length, side * half)
+		return CFrame.new(x, y, z) * CFrame.Angles(0, yaw, 0)
+	end
+
+	-- Boost pads with chevrons.
+	for _, pad in map.pads do
+		local base = placed(pad[1], pad[2])
+		local plate = make.part(Vector3.new(16, 0.3, 14), base * CFrame.new(0, 0.1, 0), Palette.bubblegum)
+		plate.Material = Enum.Material.Neon
+		plate.CanCollide = false
+		plate:SetAttribute("Boost", true)
+		for row = -1, 1 do
+			for _, side in { -1, 1 } do
+				local chevron = make.decor(
+					Vector3.new(6, 0.2, 1.4),
+					base * CFrame.new(side * 2.4, 0.35, row * 4) * CFrame.Angles(0, side * -0.6, 0),
+					Palette.butter
+				)
+				chevron.Material = Enum.Material.Neon
+			end
+		end
+	end
+
+	for _, patch in map.mud do
+		local base = placed(patch[1], patch[2])
+		local puddle = make.part(
+			Vector3.new(0.2, 24, 24),
+			base * CFrame.new(0, 0.05, 0) * CFrame.Angles(0, 0, math.pi / 2),
+			Palette.cocoa
+		)
+		puddle.Shape = Enum.PartType.Cylinder
+		puddle.CanCollide = false
+		puddle:SetAttribute("Surface", "mud")
+	end
+
+	local blocks = {}
+	for _, block in map.blocks do
+		Scenery.obstacle(make, id, placed(block[1], block[2]))
+		table.insert(blocks, { s = block[1] * track.length, side = block[2] * half })
+	end
+
+	-- Start line.
+	local start = placed(0, 0)
+	for column = 0, 11 do
+		for row = 0, 1 do
+			local width = map.width / 12
+			make.decor(
+				Vector3.new(width, 0.1, 3),
+				start * CFrame.new(-half + (column + 0.5) * width, 0.06, (row - 0.5) * 3),
+				if (column + row) % 2 == 0 then Palette.plum else Palette.cream
+			)
+		end
+	end
+	Scenery.arch(make, start, outer)
+
+	-- Floor (and sea).
+	local floor = make.part(Vector3.new(2048, 4, 2048), CFrame.new(0, floorTop - 2, 0), theme.floor)
+	floor.CanQuery = false
+
+	-- Distance from a ground point to the track, for keeping scenery off the road.
+	local function clearance(x: number, z: number): number
+		local nearest = math.huge
+		for i = 1, n, 2 do
+			local p = track.samples[i]
+			nearest = math.min(nearest, (p.x - x) ^ 2 + (p.z - z) ^ 2)
+		end
+		return math.sqrt(nearest) - outer
+	end
+
+	Scenery.decorate(make, id, {
+		track = track,
+		floor = floorTop,
+		outer = outer,
+		clearance = clearance,
+		placed = placed,
+		random = Random.new(2026),
+	})
+
+	light(theme)
+	model.Parent = workspace
+	return { model = model, track = track, blocks = blocks, floor = floorTop }
+end
+
+return MapBuilder

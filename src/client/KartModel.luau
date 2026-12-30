@@ -56,7 +56,9 @@ local TERRAIN = {
 	},
 }
 
-function KartModel.new()
+-- body: kart color. critter: the driver's color. tuft: what sits on the driver's head.
+function KartModel.new(style: { body: Color3, critter: Color3, tuft: string }?)
+	local look = style or { body = Palette.apricot, critter = Palette.cream, tuft = "ears" }
 	local model = Instance.new("Model")
 	model.Name = "Kart"
 
@@ -67,7 +69,9 @@ function KartModel.new()
 		p.CanCollide = false
 		p.CanQuery = false
 		p.CanTouch = false
-		p.Shape = shape or Enum.PartType.Block
+		if shape then
+			p.Shape = shape
+		end
 		p.Size = size
 		p.CFrame = offset
 		p.Color = color
@@ -75,33 +79,67 @@ function KartModel.new()
 		p.Parent = model
 		return p
 	end
+	local function ball(diameter: number, position: Vector3, color: Color3)
+		return add(Vector3.one * diameter, CFrame.new(position), color, Enum.PartType.Ball)
+	end
 
 	local root = add(Vector3.one, CFrame.identity, Palette.cream)
 	root.Transparency = 1
 	model.PrimaryPart = root
 
-	add(Vector3.new(4.4, 1.2, 6), CFrame.new(0, -0.6, 0), Palette.apricot)
+	local trim = look.body:Lerp(Palette.cream, 0.55)
+	local across = CFrame.Angles(0, math.pi / 2, 0)
+	add(Vector3.new(4.4, 1.2, 6), CFrame.new(0, -0.6, 0), look.body)
+	-- rounded nose, tail bumper and side pods
+	add(Vector3.new(4.4, 1.3, 1.3), CFrame.new(0, -0.6, -3), trim, Enum.PartType.Cylinder)
+	add(Vector3.new(4.8, 1, 1), CFrame.new(0, -0.8, 3.1), Palette.plum, Enum.PartType.Cylinder)
+	for _, side in { -1, 1 } do
+		add(
+			Vector3.new(3.4, 1.1, 1.1),
+			CFrame.new(side * 2.2, -0.5, 0) * across,
+			trim,
+			Enum.PartType.Cylinder
+		)
+	end
+	add(Vector3.new(3, 1.6, 0.8), CFrame.new(0, 0.6, 2.2), trim)
 	add(
-		Vector3.new(1.2, 4.4, 4.4),
-		CFrame.new(0, -0.6, -3) * CFrame.Angles(0, 0, math.pi / 2),
-		Palette.apricot,
+		Vector3.new(0.3, 1.4, 1.4),
+		CFrame.new(0, 0.6, -1.1) * across * CFrame.Angles(0, 0, -0.5),
+		Palette.plum,
 		Enum.PartType.Cylinder
 	)
-	for _, chip in { Vector3.new(-1.2, 0.05, -2), Vector3.new(1.3, 0.05, -3.4), Vector3.new(0.2, 0.05, -4) } do
-		add(Vector3.one * 0.7, CFrame.new(chip), Palette.cocoa, Enum.PartType.Ball)
+	for _, chip in { Vector3.new(-1.2, 0.05, -2), Vector3.new(1.3, 0.05, -2.4), Vector3.new(0.2, 0.05, -1.8) } do
+		ball(0.6, chip, Palette.cocoa)
 	end
 	for _, x in { -2.6, 2.6 } do
 		for _, z in { -2.4, 2.2 } do
-			add(Vector3.new(1, 2, 2), CFrame.new(x, -1, z), Palette.plum, Enum.PartType.Cylinder)
+			add(Vector3.new(1, 2.1, 2.1), CFrame.new(x, -1, z), Palette.plum, Enum.PartType.Cylinder)
+			add(Vector3.new(1.15, 0.9, 0.9), CFrame.new(x, -1, z), Palette.cream, Enum.PartType.Cylinder)
 		end
 	end
 
-	-- Pip
-	add(Vector3.one * 2.8, CFrame.new(0, 1.2, 0.8), Palette.cream, Enum.PartType.Ball)
+	-- the driver
+	ball(2.8, Vector3.new(0, 1.2, 0.8), look.critter)
 	for _, side in { -1, 1 } do
-		add(Vector3.one * 0.8, CFrame.new(side * 0.8, 2.5, 0.8), Palette.cream, Enum.PartType.Ball)
-		add(Vector3.one * 0.35, CFrame.new(side * 0.5, 1.5, -0.5), Palette.ink, Enum.PartType.Ball)
-		add(Vector3.one * 0.45, CFrame.new(side * 0.95, 1, -0.35), Palette.blush, Enum.PartType.Ball)
+		if look.tuft == "ears" then
+			ball(0.8, Vector3.new(side * 0.8, 2.5, 0.8), look.critter)
+		end
+		ball(0.35, Vector3.new(side * 0.5, 1.5, -0.55), Palette.ink)
+		ball(0.45, Vector3.new(side * 0.95, 1, -0.4), Palette.blush)
+		ball(0.7, Vector3.new(side * 1.1, 0.5, -0.3), look.critter)
+	end
+	if look.tuft == "leaf" then
+		add(
+			Vector3.new(0.9, 0.25, 1.6),
+			CFrame.new(0.3, 2.8, 0.8) * CFrame.Angles(0.3, 0.6, 0.4),
+			Palette.pistachio
+		)
+	elseif look.tuft == "puff" then
+		for i = -1, 1 do
+			ball(0.9 - math.abs(i) * 0.2, Vector3.new(i * 0.6, 2.6, 0.8), Palette.cream)
+		end
+	elseif look.tuft == "cherry" then
+		ball(0.8, Vector3.new(0, 2.8, 0.8), Palette.bubblegum)
 	end
 
 	local sparks, sparkles, dust = {}, {}, {}
@@ -143,17 +181,17 @@ function KartModel.new()
 
 	-- nil hides the sparks (not drifting).
 	function kart.setSparks(tier: number?)
-		local style = if tier then TIERS[tier] else nil
+		local spark = if tier then TIERS[tier] else nil
 		for index, emitter in sparks do
 			local star = sparkles[index]
-			emitter.Enabled = style ~= nil
-			star.Enabled = style ~= nil and style.sparkles > 0
-			if style then
+			emitter.Enabled = spark ~= nil
+			star.Enabled = spark ~= nil and spark.sparkles > 0
+			if spark then
 				local color = ColorSequence.new(SPARK_COLORS[tier])
 				emitter.Color, star.Color = color, color
-				emitter.Rate, star.Rate = style.rate, style.sparkles
-				emitter.Size = NumberSequence.new(style.size, 0)
-				emitter.Speed = NumberRange.new(style.speed * 0.6, style.speed)
+				emitter.Rate, star.Rate = spark.rate, spark.sparkles
+				emitter.Size = NumberSequence.new(spark.size, 0)
+				emitter.Speed = NumberRange.new(spark.speed * 0.6, spark.speed)
 			end
 		end
 	end
@@ -165,16 +203,16 @@ function KartModel.new()
 			return
 		end
 		current = name
-		local style = if name then TERRAIN[name] else nil
+		local kick = if name then TERRAIN[name] else nil
 		for _, puff in dust do
-			puff.Enabled = style ~= nil
-			if style then
-				puff.Texture = style.texture
-				puff.Color = ColorSequence.new(style.colors[1], style.colors[2])
-				puff.Rate = style.rate
-				puff.Size = NumberSequence.new(style.size, 0.2)
-				puff.Speed = NumberRange.new(style.speed * 0.5, style.speed)
-				puff.Acceleration = Vector3.new(0, -style.fall, 0)
+			puff.Enabled = kick ~= nil
+			if kick then
+				puff.Texture = kick.texture
+				puff.Color = ColorSequence.new(kick.colors[1], kick.colors[2])
+				puff.Rate = kick.rate
+				puff.Size = NumberSequence.new(kick.size, 0.2)
+				puff.Speed = NumberRange.new(kick.speed * 0.5, kick.speed)
+				puff.Acceleration = Vector3.new(0, -kick.fall, 0)
 			end
 		end
 	end
