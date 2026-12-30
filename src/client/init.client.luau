@@ -39,12 +39,14 @@ local yaw = 0
 local forwardSpeed = 0
 local visualNormal = Vector3.yAxis
 local hop = 0
+local turn = 0 -- current yaw rate, eased so drifts do not snap
+local slide = 0 -- visual drift angle
 
 local function reset()
 	ball.CFrame = CFrame.new(START)
 	ball.AssemblyLinearVelocity = Vector3.zero
 	ball.AssemblyAngularVelocity = Vector3.zero
-	yaw, forwardSpeed = 0, 0
+	yaw, forwardSpeed, turn, slide = 0, 0, 0, 0
 	boost, drift = Boost.new(), Drift.new()
 end
 
@@ -81,7 +83,9 @@ RunService.PreSimulation:Connect(function(dt: number)
 		hop = 1
 	end
 
-	yaw += Physics.yawRate(Config.kart, Config.drift, input.steer, forwardSpeed, drift.direction) * dt
+	local target = Physics.yawRate(Config.kart, Config.drift, input.steer, forwardSpeed, drift.direction)
+	turn += (target - turn) * (1 - math.exp(-10 * dt))
+	yaw += turn * dt
 
 	if grounded then
 		local grip = surface.grip
@@ -104,10 +108,10 @@ local cameraYaw = 0
 RunService:BindToRenderStep("KartView", Enum.RenderPriority.Camera.Value, function(dt: number)
 	local heading = CFrame.Angles(0, yaw, 0).LookVector
 	local forward = (heading - visualNormal * heading:Dot(visualNormal)).Unit
-	local slide = -drift.direction * 0.35
+	slide += (-drift.direction * 0.25 - slide) * (1 - math.exp(-8 * dt))
 	hop = math.max(0, hop - dt * 4)
 
-	local position = ball.Position + Vector3.yAxis * math.sin(hop * math.pi) * 1.2
+	local position = ball.Position + Vector3.yAxis * math.sin(hop * math.pi) * 0.6
 	kart.model:PivotTo(CFrame.lookAlong(position, forward, visualNormal) * CFrame.Angles(0, slide, 0))
 
 	local tier = if drift.direction ~= 0 then Drift.tier(Config.drift, drift.charge) else 0

@@ -15,9 +15,9 @@ return {
 	drift = {
 		minSpeed = 30,
 		minSteer = 0.3,
-		turnRate = 1.9,
-		steerInfluence = 0.9,
-		grip = 3.5,
+		turnRate = 1.4,
+		steerInfluence = 0.7,
+		grip = 5,
 		tiers = {
 			{ held = 0.9, duration = 0.55, strength = 0.25 },
 			{ held = 1.8, duration = 1.0, strength = 0.30 },
