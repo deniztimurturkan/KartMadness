@@ -83,8 +83,31 @@ function wrap(real, className)
 			table.clear(children)
 		end,
 		Clone = function()
-			return new(className)
+			local made = new(className)
+			made.Name = self.Name
+			if className == "Part" or className == "MeshPart" then
+				made.CFrame, made.Size = self.CFrame, self.Size
+			end
+			for _, child in children do
+				child:Clone().Parent = made
+			end
+			return made
 		end,
+		IsA = function(_, kind)
+			return kind == className
+				or (kind == "BasePart" and (className == "Part" or className == "MeshPart"))
+		end,
+		GetDescendants = function()
+			local list = {}
+			for _, child in children do
+				table.insert(list, child)
+				for _, inner in child:GetDescendants() do
+					table.insert(list, inner)
+				end
+			end
+			return list
+		end,
+		ScaleTo = function() end,
 		FindFirstChild = function(_, name)
 			for _, child in children do
 				if child.Name == name then
@@ -286,7 +309,21 @@ end
 local shared = node("shared")
 local client = node("client")
 local stored = {} -- what the server puts in ReplicatedStorage
+-- Stand-ins for the uploaded candy models.
+local assets = new("Folder")
+assets.Name = "Assets"
+for name, base in { lollipop = "LollipopStick", waffle_peak = "PeakCone" } do
+	local model = new("Model")
+	model.Name = name
+	local part = new("MeshPart")
+	part.Name = base
+	part.Parent = model
+	model.Parent = assets
+end
 services.ReplicatedStorage = {
+	FindFirstChild = function(_, name)
+		return if name == "Assets" then assets else nil
+	end,
 	Shared = shared,
 	children = function()
 		return stored

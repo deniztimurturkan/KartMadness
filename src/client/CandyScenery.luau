@@ -1,5 +1,5 @@
--- Turns the shapes in Shared.Candy into meshes. Each shape is built once and then copied.
--- Needs "Allow Mesh / Image APIs" (Experience Settings > Security).
+-- Stands the candy props in the world. Some are models made in Blender and uploaded (art/roblox);
+-- the rest are meshes built here from Shared.Candy, which needs "Allow Mesh / Image APIs".
 local AssetService = game:GetService("AssetService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -10,6 +10,41 @@ local CandyScenery = {}
 
 local function color3(rgb): Color3
 	return Color3.fromRGB(rgb[1], rgb[2], rgb[3])
+end
+
+-- Layout names that use an uploaded model. base is the part whose underside sits on the ground.
+local LOLLIPOP = { model = "lollipop", base = "LollipopStick", facesRoad = true }
+local IMPORTED = {
+	peak = { model = "waffle_peak", base = "PeakCone" },
+	lollipopRed = LOLLIPOP,
+	lollipopGrape = LOLLIPOP,
+	lollipopMint = LOLLIPOP,
+}
+local NO_SHADOW = { LollipopBow = true, PeakStem = true, PeakSprinkles = true }
+
+-- A copy of an uploaded model, pivoted at its foot, or nil if it isn't in the game.
+local function imported(spec)
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local source = assets and assets:FindFirstChild(spec.model)
+	if not source then
+		return nil
+	end
+	local model = source:Clone()
+	local base = model:FindFirstChild(spec.base)
+	if not base then
+		return nil
+	end
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.Anchored = true
+			part.CanCollide = false
+			part.CanQuery = false
+			part.CanTouch = false
+			part.CastShadow = not NO_SHADOW[part.Name]
+		end
+	end
+	model.WorldPivot = CFrame.new(base.CFrame.Position - Vector3.new(0, base.Size.Y / 2, 0))
+	return model
 end
 
 -- Returns a template part and where its middle sits relative to the shape's origin.
@@ -59,45 +94,73 @@ local function template(data)
 	return { part = part, centre = centre }
 end
 
--- Builds every mesh up front (this waits on Roblox). Returns nil and why if meshes are not allowed.
+-- Gets every prop ready up front (building meshes waits on Roblox). If meshes can't be built,
+-- full is false, the second value says why, and only the uploaded models are placed.
 function CandyScenery.prepare(map)
-	local ready = { kinds = {}, ground = {} }
+	local ready = { kinds = {}, models = {}, ground = {}, full = false }
+	for kind, spec in IMPORTED do
+		ready.models[kind] = imported(spec)
+	end
 	local ok, message = pcall(function()
 		for kind in Candy.kinds do
-			ready.kinds[kind] = template(Candy.build(kind))
+			if not ready.models[kind] then
+				ready.kinds[kind] = template(Candy.build(kind))
+			end
 		end
 		local track = Track.new(map)
 		for _, data in Candy.ground(Track, track, map.width / 2 + map.shoulder, -5) do
 			table.insert(ready.ground, template(data))
 		end
 	end)
-	if not ok then
-		return nil, message
-	end
-	return ready
+	ready.full = ok
+	return ready, if ok then nil else message
+end
+
+-- Turned so the front of a model looks back at the drivers coming along the road.
+local function facingRoad(track, x: number, y: number, z: number): CFrame
+	local _, s = Track.locate(track, x, z)
+	local ax, _, az = Track.point(track, s, 0)
+	local bx, _, bz = Track.point(track, s + 6, 0)
+	local at = Vector3.new(x, y, z)
+	return CFrame.lookAt(at, at - Vector3.new(bx - ax, 0, bz - az))
 end
 
 function CandyScenery.place(ready, model: Instance, track, outer: number, floor: number)
-	for _, ground in ready.ground do
-		local part = ground.part:Clone()
-		part.Size = ground.part.Size
-		part.CFrame = CFrame.new(ground.centre)
-		part.CastShadow = false
-		part.Parent = model
+	if ready.full then
+		for _, ground in ready.ground do
+			local part = ground.part:Clone()
+			part.Size = ground.part.Size
+			part.CFrame = CFrame.new(ground.centre)
+			part.CastShadow = false
+			part.Parent = model
+		end
 	end
 	for _, item in Candy.layout(Track, track, outer, floor) do
-		local source = ready.kinds[item.kind]
-		local scale = if item.kind == "rail" then Vector3.new(1, 1, item.scale) else Vector3.one * item.scale
-		local part = source.part:Clone()
-		part.Size = source.part.Size * scale
-		part.CFrame = CFrame.new(item.x, item.y, item.z)
-			* CFrame.Angles(0, item.yaw, 0)
-			* CFrame.new(source.centre * scale)
-		if item.tint then
-			part.Color = color3(item.tint)
+		local whole, source = ready.models[item.kind], ready.kinds[item.kind]
+		if whole then
+			local copy = whole:Clone()
+			copy:ScaleTo(item.scale)
+			copy:PivotTo(
+				if IMPORTED[item.kind].facesRoad
+					then facingRoad(track, item.x, item.y, item.z)
+					else CFrame.new(item.x, item.y, item.z) * CFrame.Angles(0, item.yaw, 0)
+			)
+			copy.Parent = model
+		elseif source then
+			local scale = if item.kind == "rail"
+				then Vector3.new(1, 1, item.scale)
+				else Vector3.one * item.scale
+			local part = source.part:Clone()
+			part.Size = source.part.Size * scale
+			part.CFrame = CFrame.new(item.x, item.y, item.z)
+				* CFrame.Angles(0, item.yaw, 0)
+				* CFrame.new(source.centre * scale)
+			if item.tint then
+				part.Color = color3(item.tint)
+			end
+			part.CastShadow = item.kind ~= "rail" and item.kind ~= "flag"
+			part.Parent = model
 		end
-		part.CastShadow = item.kind ~= "rail" and item.kind ~= "flag"
-		part.Parent = model
 	end
 end
 

@@ -676,10 +676,10 @@ end)
 
 local refused
 candy, refused = CandyScenery.prepare(Maps.dunes)
-if not candy then
-	warn("Candy scenery is off: " .. tostring(refused))
+if refused then
+	warn("Some candy scenery is off: " .. tostring(refused))
 	-- Show Roblox's own reason: a missing setting is only one of the things that can go wrong.
-	menu.hint("Candy scenery is off: " .. (string.match(tostring(refused), "[^:]+$") or "unknown"))
+	menu.hint("Some candy scenery is off: " .. (string.match(tostring(refused), "[^:]+$") or "unknown"))
 end
 setup()
 openMenu()

@@ -97,7 +97,7 @@ end
 
 -- candy: the prepared meshes, or nil if Roblox would not make them.
 function MapBuilder.build(id: string, map, candy)
-	local restyle = candy ~= nil and id == Candy.section.map
+	local restyle = candy ~= nil and candy.full and id == Candy.section.map
 	local theme = THEMES[id]
 	if restyle then
 		-- Only the test section gets the new road and verge; light and floor cover the whole map.
@@ -360,7 +360,7 @@ function MapBuilder.build(id: string, map, candy)
 		random = Random.new(2026),
 	})
 
-	if restyle then
+	if candy and id == Candy.section.map then
 		CandyScenery.place(candy, model, track, outer, floorTop)
 	end
 

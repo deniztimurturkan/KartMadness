@@ -6,7 +6,8 @@
       "$properties": { "CharacterAutoLoads": false }
     },
     "ReplicatedStorage": {
-      "Shared": { "$path": "src/shared" }
+      "Shared": { "$path": "src/shared" },
+      "Assets": { "$path": "art/roblox" }
     },
     "ServerScriptService": {
       "Server": { "$path": "src/server" }
