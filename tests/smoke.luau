@@ -221,6 +221,27 @@ local services = {
 	},
 	GuiService = { MenuOpened = signal() },
 	SoundService = new("Folder"),
+	AssetService = {
+		CreateEditableMesh = function()
+			local count = 0
+			local function id()
+				count += 1
+				return count
+			end
+			local function nothing() end
+			return {
+				AddVertex = id,
+				AddNormal = id,
+				AddColor = id,
+				AddTriangle = id,
+				SetFaceNormals = nothing,
+				SetFaceColors = nothing,
+			}
+		end,
+		CreateMeshPartAsync = function()
+			return new("MeshPart")
+		end,
+	},
 	DataStoreService = {
 		GetDataStore = function()
 			return {
@@ -344,6 +365,11 @@ environment = {
 	ColorSequence = roblox.ColorSequence,
 	Enum = enum,
 	Font = roblox.Font,
+	Content = {
+		fromObject = function(object)
+			return object
+		end,
+	},
 	task = {
 		spawn = function(f, ...)
 			f(...)

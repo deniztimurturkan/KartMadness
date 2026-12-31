@@ -5,6 +5,8 @@ local Lighting = game:GetService("Lighting")
 local Palette = require(ReplicatedStorage.Shared.Palette)
 local Track = require(ReplicatedStorage.Shared.Track)
 local Scenery = require(script.Parent.Scenery)
+local Candy = require(ReplicatedStorage.Shared.Candy)
+local CandyScenery = require(script.Parent.CandyScenery)
 
 local MapBuilder = {}
 
@@ -41,12 +43,26 @@ local THEMES = {
 	},
 }
 
+-- Softer, pinker light and ground for Sprinkle Dunes while the candy test is on.
+local CANDY_THEME = {
+	road = Color3.fromRGB(252, 206, 92),
+	shoulder = Color3.fromRGB(224, 74, 112),
+	floor = Color3.fromRGB(238, 160, 176),
+	rail = Palette.blush,
+	clock = 10.5,
+	ambient = Color3.fromRGB(178, 150, 165),
+	haze = Color3.fromRGB(250, 212, 224),
+	density = 0.3,
+	softness = 0.65,
+}
+
 local function inside(range, fraction: number): boolean
 	return range ~= nil and fraction >= range[1] and fraction <= range[2]
 end
 
 local function light(theme)
 	Lighting.ClockTime = theme.clock
+	Lighting.ShadowSoftness = theme.softness or 0.2
 	Lighting.Brightness = 2.2
 	Lighting.Ambient = theme.ambient
 	Lighting.OutdoorAmbient = theme.ambient:Lerp(Palette.cream, 0.3)
@@ -79,8 +95,16 @@ local function light(theme)
 	bloom.Parent = Lighting
 end
 
-function MapBuilder.build(id: string, map)
+-- candy: the prepared meshes, or nil if Roblox would not make them.
+function MapBuilder.build(id: string, map, candy)
+	local restyle = candy ~= nil and id == Candy.section.map
 	local theme = THEMES[id]
+	if restyle then
+		-- Only the test section gets the new road and verge; light and floor cover the whole map.
+		theme = table.clone(theme)
+		theme.floor, theme.clock, theme.softness = CANDY_THEME.floor, CANDY_THEME.clock, CANDY_THEME.softness
+		theme.ambient, theme.haze, theme.density = CANDY_THEME.ambient, CANDY_THEME.haze, CANDY_THEME.density
+	end
 	local track = Track.new(map)
 	local model = Instance.new("Model")
 	model.Name = "Track"
@@ -117,8 +141,9 @@ function MapBuilder.build(id: string, map)
 			icy = icy or inside(range, fraction)
 		end
 
+		local sweet = restyle and Candy.inside(fraction)
 		-- One even color, so the pieces read as a single road. The bridge keeps its planks.
-		local color = theme.road
+		local color = if sweet then CANDY_THEME.road else theme.road
 		if icy then
 			color = Palette.periwinkle
 		elseif bridge then
@@ -157,7 +182,7 @@ function MapBuilder.build(id: string, map)
 		local verge = make.part(
 			Vector3.new(edge * 2, depth, length + edge * turn + 0.3),
 			middle * CFrame.new(0, -0.2 - depth / 2, 0),
-			if bridge then Palette.cocoa else theme.shoulder
+			if bridge then Palette.cocoa elseif sweet then CANDY_THEME.shoulder else theme.shoulder
 		)
 		if not bridge and not tunnel then
 			verge:SetAttribute("Surface", map.shoulderSurface)
@@ -187,26 +212,28 @@ function MapBuilder.build(id: string, map)
 					stripColor
 				)
 			end
-			local curb = strip(
-				half + 0.8,
-				Vector2.new(1.6, 0.8),
-				0.1,
-				if i % 2 == 0 then Palette.bubblegum else Palette.cream,
-				true
-			)
-			curb.CanCollide = false
-			curb.CanQuery = false
-			curb.CastShadow = false
-			local rail = strip(edge - 0.5, Vector2.new(1.4, 1.2), 2.4, theme.rail)
-			rail.CanQuery = false
-			rail.CastShadow = false
+			if not sweet then
+				local curb = strip(
+					half + 0.8,
+					Vector2.new(1.6, 0.8),
+					0.1,
+					if i % 2 == 0 then Palette.bubblegum else Palette.cream,
+					true
+				)
+				curb.CanCollide = false
+				curb.CanQuery = false
+				curb.CastShadow = false
+				local rail = strip(edge - 0.5, Vector2.new(1.4, 1.2), 2.4, theme.rail)
+				rail.CanQuery = false
+				rail.CastShadow = false
+			end
 			-- A tall unseen wall behind the rail keeps karts on the track.
 			-- Set in from the rail so the wheels, which reach past the ball, don't sink into it.
 			local wall = strip(edge - 2.6, Vector2.new(1, 8), 3.5, theme.rail)
 			wall.Transparency = 1
 			wall.CanQuery = false
 			wall.CastShadow = false
-			if i % 3 == 0 then
+			if i % 3 == 0 and not sweet then
 				local at = offset(a, edge - 0.5)
 				make.decor(Vector3.new(1.2, 3.2, 1.2), CFrame.new(at + Vector3.new(0, 1.3, 0)), Palette.cream)
 			end
@@ -293,7 +320,9 @@ function MapBuilder.build(id: string, map)
 			)
 		end
 	end
-	Scenery.arch(make, start, outer)
+	if not restyle then
+		Scenery.arch(make, start, outer)
+	end
 
 	-- Floor (and sea).
 	local floor = make.part(Vector3.new(2048, 4, 2048), CFrame.new(0, floorTop - 2, 0), theme.floor)
@@ -309,14 +338,31 @@ function MapBuilder.build(id: string, map)
 		return math.sqrt(nearest) - outer
 	end
 
+	-- The old props stay out of the restyled section.
+	local function clearOfCandy(x: number, z: number): number
+		if restyle then
+			for i = 1, n, 4 do
+				local p = track.samples[i]
+				if Candy.inside((i - 1) / n) and (p.x - x) ^ 2 + (p.z - z) ^ 2 < 190 ^ 2 then
+					return -1
+				end
+			end
+		end
+		return clearance(x, z)
+	end
+
 	Scenery.decorate(make, id, {
 		track = track,
 		floor = floorTop,
 		outer = outer,
-		clearance = clearance,
+		clearance = clearOfCandy,
 		placed = placed,
 		random = Random.new(2026),
 	})
+
+	if restyle then
+		CandyScenery.place(candy, model, track, outer, floorTop)
+	end
 
 	light(theme)
 	model.Parent = workspace

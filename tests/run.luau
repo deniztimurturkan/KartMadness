@@ -395,6 +395,42 @@ test("track coins are picked up once a lap", function()
 	assert(race.picked == 1)
 end)
 
+local Candy = require("../src/shared/Candy")
+
+local function corners(mesh, face)
+	return mesh.v[face[1]], mesh.v[face[2]], mesh.v[face[3]]
+end
+
+test("candy shapes face outwards and fit Roblox's mesh limits", function()
+	for kind in Candy.kinds do
+		if kind == "flag" then
+			continue -- flat, one face each way
+		end
+		local mesh, volume = Candy.build(kind), 0
+		for _, face in mesh.f do
+			local a, b, c = corners(mesh, face)
+			volume += a[1] * (b[2] * c[3] - b[3] * c[2]) - a[2] * (b[1] * c[3] - b[3] * c[1]) + a[3] * (b[1] * c[2] - b[2] * c[1])
+		end
+		assert(volume > 0, kind .. " is inside out")
+		assert(#mesh.f < 20000 and #mesh.v < 60000, kind .. " is too big")
+	end
+end)
+test("the candy road and banks face upwards", function()
+	local track = Track.new(Maps.dunes)
+	for index, mesh in Candy.ground(Track, track, 56, -5) do
+		-- By area, so hair-thin slivers where ground meets the middle of a turn don't count much.
+		local up, total = 0, 0
+		for _, face in mesh.f do
+			local a, b, c = corners(mesh, face)
+			local area = (b[3] - a[3]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[3] - a[3])
+			up += math.max(area, 0)
+			total += math.abs(area)
+		end
+		assert(up > total * 0.98, `ground piece {index} faces down: {up / total}`)
+		assert(#mesh.f < 20000)
+	end
+end)
+
 test("cutting the track gives no lap", function()
 	local racer = Race.new(800)
 	for _, s in { 790, 10, 790, 10, 450, 5 } do

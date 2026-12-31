@@ -401,6 +401,13 @@ function Menu.new(config, maps, difficulties, audio, settings)
 		menu.onMenu()
 	end)
 
+	-- A line along the bottom of the front page.
+	local tip =
+		Theme.text(home, "", UDim2.fromOffset(40, 660), UDim2.fromOffset(1200, 30), 18, Palette.butter)
+	function menu.hint(text: string)
+		tip.Text = text
+	end
+
 	menu.profileData = { coins = 0, kart = "biscuit", owned = { biscuit = true }, best = {} }
 
 	-- data: the server's profile. saves: whether progress is being kept.

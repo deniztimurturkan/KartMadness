@@ -23,6 +23,10 @@
 - Characters stay original (no Chiikawa).
 - Driving numbers are in `src/shared/Config.luau`, map layouts in `src/shared/Maps.luau`.
 
+## On trial
+- Candy restyle of one section of Sprinkle Dunes (`Candy.section`). Waiting for the owner's verdict before
+  anything else is restyled. Needs "Allow Mesh / Image APIs"; without it the old scenery shows.
+
 ## Open questions for the owner
 - Music: four APM library tracks, ids in `Config.audio.music`, not yet heard in Studio.
 - Explosions only on the pause and settings screens.

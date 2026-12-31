@@ -24,6 +24,7 @@ local Input = require(script:WaitForChild("Input"))
 local KartModel = require(script:WaitForChild("KartModel"))
 local Hud = require(script:WaitForChild("Hud"))
 local MapBuilder = require(script:WaitForChild("MapBuilder"))
+local CandyScenery = require(script:WaitForChild("CandyScenery"))
 local ItemView = require(script:WaitForChild("ItemView"))
 local Audio = require(script:WaitForChild("Audio"))
 local Menu = require(script:WaitForChild("Menu"))
@@ -81,6 +82,7 @@ rayParams.FilterType = Enum.RaycastFilterType.Exclude
 rayParams.FilterDescendantsInstances = { ball, kart.model }
 
 local world = nil
+local candy = nil -- prepared candy meshes
 local mapId, difficultyId = Maps.order[1], "zippy"
 local bots = {}
 
@@ -156,7 +158,7 @@ local function setup()
 	end
 	bots = {}
 	race = nil
-	world = MapBuilder.build(mapId, Maps[mapId])
+	world = MapBuilder.build(mapId, Maps[mapId], candy)
 	balloon.Parent = nil
 
 	local colors = { Palette.bubblegum }
@@ -672,6 +674,12 @@ RunService:BindToRenderStep("KartView", Enum.RenderPriority.Camera.Value, functi
 	})
 end)
 
+local refused
+candy, refused = CandyScenery.prepare(Maps.dunes)
+if not candy then
+	warn("Candy scenery is off: " .. tostring(refused))
+	menu.hint("Candy scenery is off. Turn on Allow Mesh / Image APIs in Experience Settings > Security.")
+end
 setup()
 openMenu()
 profileRequest:FireServer("get")

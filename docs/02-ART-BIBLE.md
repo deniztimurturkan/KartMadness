@@ -30,3 +30,7 @@
 ## Menu colors (front end only, asked for by the owner)
 Slanted red, black and white slabs: flash (228,0,43), night (18,12,18), paper (247,242,232).
 Original words and shapes only; no art or logos from any other game. The race world stays pastel.
+
+## Candy test section (Sprinkle Dunes, start straight and first turn)
+Rounded low-poly shapes built in code (`src/shared/Candy.luau`) with richer candy colors, on trial at
+the owner's request. All shapes are original; no characters, names or logos from any film or game.
