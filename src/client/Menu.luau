@@ -13,7 +13,7 @@ local ORDINAL = { "st", "nd", "rd" }
 local LEVELS = { 1, 0.7, 0.4, 0 }
 local HOW = [[GAS  W / Up      BRAKE  S / Down      STEER  A D / arrows
 DRIFT  Shift or Space, while steering. Hold longer for a bigger boost.
-ITEM  E or Ctrl      RESCUE  R      PAUSE  P      MENU  M
+ITEM  E or Ctrl      RESCUE  R      PAUSE  P
 
 Sharp corners need a drift. Press gas just before GO for a launch boost.
 Collect coins on the road; they are paid when you finish.]]

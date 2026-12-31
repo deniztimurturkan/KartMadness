@@ -296,12 +296,9 @@ UserInputService.InputBegan:Connect(function(input, handled)
 	if handled then
 		return
 	end
-	-- Esc and Start belong to Roblox's own menu.
-	if phase == "menu" then
-		return
-	elseif input.KeyCode == Enum.KeyCode.M or input.KeyCode == Enum.KeyCode.ButtonSelect then
-		openMenu()
-	elseif input.KeyCode == Enum.KeyCode.P or input.KeyCode == Enum.KeyCode.DPadUp then
+	-- Esc and Start belong to Roblox's own menu. Leaving a race is only done from the pause screen,
+	-- so one stray key can't throw it away.
+	if input.KeyCode == Enum.KeyCode.P or input.KeyCode == Enum.KeyCode.DPadUp then
 		togglePause()
 	end
 end)
