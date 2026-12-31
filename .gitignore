@@ -1,3 +1,6 @@
 tools/
 build/
 roblox.yml
+
+# Rebuilt by art/make_props.py
+art/out/

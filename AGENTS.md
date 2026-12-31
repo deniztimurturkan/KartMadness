@@ -9,6 +9,7 @@ Source of truth for design: `Kart-Madness-Design-Plan.pdf`; `docs/` is its worki
 | `src/server` | ServerScriptService.Server | server | races: bots, laps, items, results, coins, shop and saving |
 | `src/client` | StarterPlayer.StarterPlayerScripts.Client | player | input, own kart's driving, camera, HUD, track and kart visuals |
 | `src/shared` | ReplicatedStorage.Shared | both | rules as plain Luau, map layouts, tuning numbers, palette |
+| `art` | models saved in `art/roblox` will go in the game | Blender | `make_props.py` builds meshes and textures into `art/out` |
 | `tests` | not in the game | Lune | rule tests (`run.luau`), stand-in races (`smoke.luau`) |
 
 Nothing is in StarterGui: screens are built by `src/client/Menu.luau` and `Hud.luau`. The mapping is `default.project.json`.
