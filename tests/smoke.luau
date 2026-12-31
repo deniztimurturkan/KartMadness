@@ -236,7 +236,11 @@ local services = {
 				AddTriangle = id,
 				SetFaceNormals = nothing,
 				SetFaceColors = nothing,
+				Destroy = nothing,
 			}
+		end,
+		CreateDataModelContentAsync = function(_, content)
+			return "Success", content
 		end,
 		CreateMeshPartAsync = function()
 			return new("MeshPart")
@@ -323,6 +327,7 @@ local cframe = setmetatable({
 
 local enum = setmetatable({
 	PreferredInput = { Touch = "touch" },
+	CreateContentResult = { Success = "Success" },
 }, { __index = roblox.Enum })
 
 environment = {

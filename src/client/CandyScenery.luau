@@ -22,7 +22,12 @@ local function template(data)
 	end
 	local centre = Vector3.new((low[1] + high[1]) / 2, (low[2] + high[2]) / 2, (low[3] + high[3]) / 2)
 
+	-- Roblox allows very little editable mesh memory on a player's device, so each one is
+	-- turned into finished content and thrown away before the next is started.
 	local mesh = AssetService:CreateEditableMesh()
+	if not mesh then
+		error("Roblox is out of mesh memory")
+	end
 	local vertices, normals, colors = {}, {}, {}
 	for i, v in data.v do
 		vertices[i] = mesh:AddVertex(Vector3.new(v[1], v[2], v[3]) - centre)
@@ -39,7 +44,12 @@ local function template(data)
 		mesh:SetFaceColors(face, { colors[paint], colors[paint], colors[paint] })
 	end
 
-	local part = AssetService:CreateMeshPartAsync(Content.fromObject(mesh))
+	local result, content = AssetService:CreateDataModelContentAsync(Content.fromObject(mesh))
+	mesh:Destroy()
+	if result ~= Enum.CreateContentResult.Success then
+		error("Roblox could not store a mesh: " .. tostring(result))
+	end
+	local part = AssetService:CreateMeshPartAsync(content)
 	part.Anchored = true
 	part.CanCollide = false
 	part.CanQuery = false
