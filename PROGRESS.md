@@ -24,8 +24,10 @@
 - Driving numbers are in `src/shared/Config.luau`, map layouts in `src/shared/Maps.luau`.
 
 ## On trial
-- Candy restyle of one section of Sprinkle Dunes (`Candy.section`). Waiting for the owner's verdict before
-  anything else is restyled. Needs "Allow Mesh / Image APIs"; without it the old scenery shows.
+- Candy restyle of one section of Sprinkle Dunes (`Candy.section`), with Blender-made lollipop and waffle
+  peak (`art/`) and the softer-glare lighting. The owner ran it locally on 2026-12-31: "worked perfect".
+  Waiting for a go-ahead before restyling anything else. The published copy still needs republishing.
+- The code-built shapes need "Allow Mesh / Image APIs"; the uploaded models do not.
 
 ## Open questions for the owner
 - Music: four APM library tracks, ids in `Config.audio.music`, not yet heard in Studio.
