@@ -56,6 +56,7 @@ function Theme.new(audio, settings, layer: Instance)
 	local random = Random.new()
 	local buttons, bits = {}, {}
 	local quietFor = 0
+	local clock = 0
 
 	-- An explosion centred on a screen point.
 	function theme.boom(at: Vector2)
@@ -106,16 +107,21 @@ function Theme.new(audio, settings, layer: Instance)
 		end
 	end
 
-	-- options: name, title, note, position, size, tilt, quiet (no blast on click).
+	-- options: name, title, note, position, size, tilt, boom (explodes when pointed at or clicked).
 	function theme.button(parent: Instance, options, clicked: () -> ())
 		local holder = Instance.new("Frame")
-		holder.Position = options.position
+		-- Placed by its middle, so it grows evenly when picked.
+		local home = options.position + UDim2.fromOffset(options.size.X.Offset / 2, options.size.Y.Offset / 2)
+		holder.AnchorPoint = Vector2.new(0.5, 0.5)
+		holder.Position = home
 		holder.Size = options.size
 		holder.BackgroundTransparency = 1
 		holder.Rotation = options.tilt or 0
 		holder.Parent = parent
 
-		local shadow = Theme.slab(holder, UDim2.fromOffset(9, 9), UDim2.fromScale(1, 1), Palette.flash)
+		-- The red slab sits a little askew, so it shows as a wedge along one edge.
+		local shadow = Theme.slab(holder, UDim2.fromOffset(8, 10), UDim2.fromScale(1, 1), Palette.flash, 2)
+		local grow = Theme.grow(holder, 1)
 
 		local face = Instance.new("TextButton")
 		face.Name = options.name
@@ -134,7 +140,7 @@ function Theme.new(audio, settings, layer: Instance)
 			title.Size = UDim2.new(1, -24, 0, 40)
 			title.Position = UDim2.fromOffset(18, 4)
 			note = Theme.text(face, options.note, UDim2.fromOffset(18, 42), UDim2.new(1, -24, 1, -46), 16)
-			note.TextColor3 = Palette.blush
+			note.TextColor3 = Palette.flash
 			note.TextXAlignment = Enum.TextXAlignment.Left
 			note.TextYAlignment = Enum.TextYAlignment.Top
 		end
@@ -146,7 +152,9 @@ function Theme.new(audio, settings, layer: Instance)
 			stripe = stripe,
 			title = title,
 			note = note,
-			home = options.position,
+			home = home,
+			grow = grow,
+			boom = options.boom,
 			slide = 0,
 			enter = 0, -- seconds of flying-in left
 			hovered = false,
@@ -154,7 +162,11 @@ function Theme.new(audio, settings, layer: Instance)
 		}
 		local function enter()
 			made.hovered = true
-			boomHere()
+			if made.boom then
+				boomHere()
+			else
+				audio.play("blip", 1.5, 0.4)
+			end
 		end
 		local function leave()
 			made.hovered = false
@@ -164,9 +176,11 @@ function Theme.new(audio, settings, layer: Instance)
 		face.MouseLeave:Connect(leave)
 		face.SelectionLost:Connect(leave)
 		face.Activated:Connect(function()
-			if not options.quiet then
+			if made.boom then
 				quietFor = 0
 				boomHere()
+			else
+				audio.play("blip", 2, 0.7)
 			end
 			clicked()
 		end)
@@ -176,15 +190,32 @@ function Theme.new(audio, settings, layer: Instance)
 
 	function theme.step(dt: number)
 		quietFor -= dt
+		clock += dt
+		-- Under three flashes a second, and none with reduced motion.
+		local blink = not settings.calm and math.floor(clock * 5) % 2 == 1
 		for _, button in buttons do
-			local lit = button.hovered or button.chosen
 			button.slide += ((if button.hovered then 1 else 0) - button.slide) * (1 - math.exp(-18 * dt))
 			button.enter = math.max(0, button.enter - dt)
 			local away = 900 * math.min(1, button.enter / 0.45) ^ 3
 			button.holder.Position = button.home + UDim2.fromOffset(away - 22 * button.slide, 0)
-			button.face.BackgroundColor3 = if lit then Palette.flash else Palette.night
-			button.shadow.BackgroundColor3 = if lit then Palette.paper else Palette.flash
-			button.stripe.BackgroundColor3 = if lit then Palette.night else Palette.paper
+			button.grow.Scale = 1 + (if settings.calm then 0.04 else 0.16) * button.slide
+			button.holder.ZIndex = if button.hovered then 3 else 1
+
+			local lit = button.chosen or (button.hovered and not blink)
+			local flashed = button.hovered and blink
+			button.face.BackgroundColor3 = if flashed
+				then Palette.paper
+				elseif lit then Palette.flash
+				else Palette.night
+			button.shadow.BackgroundColor3 = if flashed or not lit then Palette.flash else Palette.paper
+			button.stripe.BackgroundColor3 = if lit or flashed then Palette.night else Palette.paper
+			button.title.TextColor3 = if flashed then Palette.night else Palette.paper
+			if button.note then
+				button.note.TextColor3 = if flashed
+					then Palette.night
+					elseif lit then Palette.paper
+					else Palette.flash
+			end
 		end
 		for i = #bits, 1, -1 do
 			local bit = bits[i]

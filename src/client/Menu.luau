@@ -88,7 +88,8 @@ function Menu.new(config, maps, difficulties, audio, settings)
 		return frame
 	end
 
-	local function button(parent, name, title, note, x, y, w, h, tilt, clicked, quiet)
+	-- boom: explodes on hover and click (pause and settings only).
+	local function button(parent, name, title, note, x, y, w, h, tilt, clicked, boom)
 		return theme.button(parent, {
 			name = name,
 			title = title,
@@ -96,13 +97,24 @@ function Menu.new(config, maps, difficulties, audio, settings)
 			position = UDim2.fromOffset(x, y),
 			size = UDim2.fromOffset(w, h),
 			tilt = tilt,
-			quiet = quiet,
+			boom = boom,
 		}, clicked)
 	end
 
 	local function heading(parent, text: string)
 		Theme.slab(parent, UDim2.fromOffset(36, 34), UDim2.fromOffset(560, 92), Palette.flash, -3)
 		Theme.text(parent, text, UDim2.fromOffset(52, 34), UDim2.fromOffset(540, 92), 58).Rotation = -3
+	end
+
+	-- A big two-line title: white word, then a word on a red slab.
+	local function banner(parent, top: string, bottom: string)
+		local word = Theme.text(parent, top, UDim2.fromOffset(50, 190), UDim2.fromOffset(330, 98), 100)
+		word.TextXAlignment = Enum.TextXAlignment.Left
+		word.Rotation = -5
+		Theme.grow(word, 1.4)
+		local plate =
+			Theme.slab(parent, UDim2.fromOffset(30, 330), UDim2.fromOffset(520, 140), Palette.flash, -5)
+		Theme.text(plate, bottom, UDim2.new(), UDim2.fromScale(1, 1), 100)
 	end
 
 	-- Front page
@@ -250,7 +262,7 @@ function Menu.new(config, maps, difficulties, audio, settings)
 	-- No blast on click: the race itself starts quietly.
 	first.race = button(race, "start", "START RACE!", nil, 480, 565, 340, 92, -4, function()
 		menu.onStart(chosenMap, chosenDifficulty)
-	end, true)
+	end)
 	button(race, "back", "BACK", nil, 60, 610, 190, 60, 4, function()
 		open("home")
 	end)
@@ -292,7 +304,7 @@ function Menu.new(config, maps, difficulties, audio, settings)
 
 	-- Settings
 	local options = screen("settings")
-	heading(options, "SETTINGS")
+	banner(options, "GAME", "SETTINGS")
 	local toggles = {}
 	local function percent(value: number): string
 		return `{math.round(value * 100)}%`
@@ -308,17 +320,24 @@ function Menu.new(config, maps, difficulties, audio, settings)
 		toggles.low.title.Text = `GRAPHICS  {if settings.low then "FAST" else "PRETTY"}`
 		toggles.fps.title.Text = `FRAME RATE  {if settings.fps then "SHOWN" else "HIDDEN"}`
 	end
+	local notes = {
+		sound = "engines and effects",
+		music = "the soundtrack",
+		calm = "less shaking and flashing",
+		low = "fewer effects, smoother",
+		fps = "frames per second",
+	}
 	for i, key in { "sound", "music", "calm", "low", "fps" } do
 		toggles[key] = button(
 			options,
 			key,
 			key,
-			nil,
-			420 + (i % 2) * 30,
-			150 + (i - 1) * 88,
+			notes[key],
+			700 + (i % 2) * 40,
+			60 + (i - 1) * 118,
 			440,
-			62,
-			if i % 2 == 0 then 2 else -2,
+			82,
+			if i % 2 == 0 then 3 else -4,
 			function()
 				if key == "sound" or key == "music" then
 					settings[key] = next(settings[key])
@@ -327,14 +346,15 @@ function Menu.new(config, maps, difficulties, audio, settings)
 				end
 				relabel()
 				menu.onSettings()
-			end
+			end,
+			true
 		)
 	end
 	relabel()
 	first.settings = toggles.sound
-	button(options, "back", "BACK", nil, 60, 610, 190, 60, 4, function()
+	button(options, "back", "BACK", nil, 60, 610, 220, 64, 4, function()
 		open(returnTo)
-	end)
+	end, true)
 
 	-- How to play
 	local how = screen("how")
@@ -349,20 +369,20 @@ function Menu.new(config, maps, difficulties, audio, settings)
 
 	-- Pause
 	local paused = screen("paused")
-	heading(paused, "PAUSED")
-	first.paused = button(paused, "resume", "RESUME", nil, 440, 180, 400, 74, -3, function()
+	banner(paused, "GAME", "PAUSED")
+	first.paused = button(paused, "resume", "RESUME", "back to the race", 720, 90, 440, 100, -5, function()
 		menu.onResume()
 	end, true)
-	button(paused, "restart", "RESTART RACE", nil, 470, 290, 400, 74, 3, function()
+	button(paused, "restart", "RESTART", "from the grid", 760, 232, 440, 100, 3, function()
 		menu.onAgain()
 	end, true)
-	button(paused, "settings", "SETTINGS", nil, 430, 400, 400, 74, -2, function()
+	button(paused, "settings", "SETTINGS", "sound, motion, graphics", 710, 374, 440, 100, -3, function()
 		returnTo = "paused"
 		open("settings")
-	end)
-	button(paused, "quit", "QUIT TO MENU", nil, 460, 510, 400, 74, 3, function()
+	end, true)
+	button(paused, "quit", "QUIT", "to the front page", 750, 516, 440, 100, 5, function()
 		menu.onMenu()
-	end)
+	end, true)
 
 	-- Results
 	local results = screen("results")
@@ -376,7 +396,7 @@ function Menu.new(config, maps, difficulties, audio, settings)
 	local loot = Theme.text(prize, "", UDim2.fromOffset(20, 10), UDim2.new(1, -40, 1, -20), 32)
 	first.results = button(results, "again", "RACE AGAIN", nil, 760, 500, 420, 74, -3, function()
 		menu.onAgain()
-	end, true)
+	end)
 	button(results, "menu", "MENU", nil, 780, 600, 380, 66, 3, function()
 		menu.onMenu()
 	end)
@@ -474,7 +494,6 @@ function Menu.new(config, maps, difficulties, audio, settings)
 		theme.step(dt)
 	end
 
-	menu.boom = theme.boom
 	menu.profile(menu.profileData, true)
 	return menu
 end

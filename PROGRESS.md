@@ -24,6 +24,7 @@
 - Driving numbers are in `src/shared/Config.luau`, map layouts in `src/shared/Maps.luau`.
 
 ## Open questions for the owner
-- Music is a simple tune made from a built-in blip. Add real tracks' audio ids in `Config.audio.music`.
-- Explosions play on menu hover and click, hard bumps, item hits and finishing, not at race start.
+- Music: four APM library tracks, ids in `Config.audio.music`, not yet heard in Studio.
+- Explosions only on the pause and settings screens.
+- Kart prices: owner wants to discuss later.
 - Mouse lag: not yet traced. Try GRAPHICS FAST and the FRAME RATE readout in Settings.

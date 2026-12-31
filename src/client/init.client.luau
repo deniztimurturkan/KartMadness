@@ -3,6 +3,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
+local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -270,6 +271,13 @@ menu.onSelect = function(id: string)
 	profileRequest:FireServer("select", id)
 end
 hud.onPause = togglePause
+-- Esc opens Roblox's own menu, which a game can't replace. Pause underneath it, so closing it
+-- leaves our pause screen up.
+GuiService.MenuOpened:Connect(function()
+	if not paused then
+		togglePause()
+	end
+end)
 
 profileState.OnClientEvent:Connect(function(data, saves: boolean)
 	menu.profile(data, saves)
@@ -351,14 +359,13 @@ raceEvent.OnClientEvent:Connect(function(number: number, event)
 		Boost.apply(boost, event.duration, event.strength)
 	elseif event.kind == "spin" then
 		spin, spinTime, shake = event.time, event.time, 0.4
-		menu.boom(workspace.CurrentCamera.ViewportSize / 2)
 	elseif event.kind == "bump" then
 		if not ball.Anchored then
 			local thrown = Vector3.new(event.x, 0, event.z)
 			knock += thrown
 			ball.AssemblyLinearVelocity += thrown
 			hop, shake = 1, 0.35
-			audio.play("explosion", 1.6, 0.35)
+			audio.play("land", 0.7, 0.8)
 		end
 	elseif event.kind == "hop" then
 		bots[event.bot].hop = 1
@@ -366,7 +373,7 @@ raceEvent.OnClientEvent:Connect(function(number: number, event)
 		audio.play("blip", 2, 0.7)
 	elseif event.kind == "finish" then
 		phase = "results"
-		audio.play("explosion", 0.7, 0.6)
+		audio.play("blip", 0.8, 1)
 		audio.engine(nil)
 		hud.show(false)
 		menu.results(event.rows, event.reward)

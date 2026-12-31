@@ -219,7 +219,7 @@ local services = {
 			end,
 		},
 	},
-	GuiService = {},
+	GuiService = { MenuOpened = signal() },
 	SoundService = new("Folder"),
 	DataStoreService = {
 		GetDataStore = function()
@@ -518,7 +518,7 @@ press("start")
 for _ = 1, 400 do
 	frame()
 end
-services.UserInputService.InputBegan:Fire({ KeyCode = roblox.Enum.KeyCode.P }, false)
+services.GuiService.MenuOpened:Fire() -- Esc
 press("settings")
 press("back")
 press("resume")

@@ -124,7 +124,7 @@ return {
 		firstClear = 250, -- first top-four finish on each map
 		newBest = 25,
 	},
-	-- Sound ids. Fill a music entry with your own audio id to replace the built-in tune.
+	-- Sound ids. The music is from APM's library on Roblox; an empty entry plays the built-in tune.
 	audio = {
 		explosion = "rbxasset://sounds/impact_explosion_03.mp3",
 		blip = "rbxasset://sounds/volume_slider.ogg",
@@ -132,7 +132,12 @@ return {
 		jump = "rbxasset://sounds/action_jump.mp3",
 		land = "rbxasset://sounds/action_jump_land.mp3",
 		splash = "rbxasset://sounds/impact_water.mp3",
-		music = { menu = "", dunes = "", jungle = "", reef = "" },
+		music = {
+			menu = "rbxassetid://1837015626", -- Tokyo Drift
+			dunes = "rbxassetid://1837584347", -- Race
+			jungle = "rbxassetid://1842763322", -- Tear It Up
+			reef = "rbxassetid://1836500792", -- Upbeat Jazz
+		},
 	},
 	surfaces = {
 		road = { speed = 1, grip = 9 },
