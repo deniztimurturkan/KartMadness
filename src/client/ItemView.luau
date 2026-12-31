@@ -56,8 +56,10 @@ function ItemView.new()
 				boxes[index] = cube
 			end
 			cube.Transparency = if state.taken[index] then 1 else 0.25
-			cube.CFrame = CFrame.new(box.x, box.y + 3 + math.sin(time * 3 + index) * 0.4, box.z)
-				* CFrame.Angles(0.6, time * 2 + index, 0.6)
+			-- Tumbles end over end and round, while floating up and down.
+			cube.CFrame = CFrame.new(box.x, box.y + 4 + math.sin(time * 2.5 + index) * 1.4, box.z)
+				* CFrame.Angles(0, time * 2.2 + index, 0)
+				* CFrame.Angles(time * 1.7 + index, 0, 0)
 		end
 
 		local seen = {}

@@ -245,6 +245,15 @@ test("a box gives one item, then respawns", function()
 	driver.record.ready = 0
 	assert(Items.use(state, Config.items, 1, driver) == "berry" and driver.record.held == nil)
 end)
+test("a box or coin counts if any part of the kart reaches it", function()
+	local driver = entity(0, 0) -- facing -z
+	local items = Config.items
+	assert(Items.touches(items, driver, { x = 4.5, y = 0, z = 0 }, 1.8), "wheel on the box")
+	assert(Items.touches(items, driver, { x = 0, y = 0, z = -5 }, 1.8), "nose on the box")
+	assert(not Items.touches(items, driver, { x = 6, y = 0, z = 0 }, 1.8))
+	driver.yaw = math.pi / 2
+	assert(Items.touches(items, driver, { x = -5, y = 0, z = 0 }, 1.8), "nose follows the heading")
+end)
 test("a banana spins a rival once, and a shield blocks it", function()
 	local track = Track.new(Maps.dunes)
 	local function drop(victim)

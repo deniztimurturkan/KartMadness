@@ -35,8 +35,16 @@ function Items.roll(config, place: number, random: number): string
 	return Items.kinds[1]
 end
 
-local function near(a, b, reach: number): boolean
-	return (a.x - b.x) ^ 2 + (a.z - b.z) ^ 2 < reach * reach and math.abs(a.y - b.y) < 6
+-- Does any part of the kart reach the object? The kart is its whole outline, not just its middle.
+function Items.touches(config, entity, object, reach: number): boolean
+	if math.abs(object.y - entity.y) >= 6 then
+		return false
+	end
+	local dx, dz = object.x - entity.x, object.z - entity.z
+	local fx, fz = -math.sin(entity.yaw), -math.cos(entity.yaw)
+	local along = math.abs(dx * fx + dz * fz)
+	local across = math.abs(dz * fx - dx * fz)
+	return along < config.halfLength + reach and across < config.halfWidth + reach
 end
 
 -- Uses the held item. Returns its kind, or nil if there is nothing ready. The caller applies
@@ -104,7 +112,7 @@ function Items.step(state, Track, track, config, entities, random: () -> number,
 	for _, box in state.boxes do
 		box.wait = math.max(0, box.wait - dt)
 		for who, entity in entities do
-			if box.wait == 0 and near(box, entity, config.boxReach) then
+			if box.wait == 0 and Items.touches(config, entity, box, config.boxReach) then
 				box.wait = config.respawn
 				if not entity.record.held then
 					entity.record.held = Items.roll(config, entity.place, random())
@@ -119,7 +127,7 @@ function Items.step(state, Track, track, config, entities, random: () -> number,
 		local banana = state.bananas[index]
 		banana.age += dt
 		for who, entity in entities do
-			if (who ~= banana.owner or banana.age > 0.7) and near(banana, entity, 3.5) then
+			if (who ~= banana.owner or banana.age > 0.7) and Items.touches(config, entity, banana, 1.2) then
 				strike(config, events, who, entity, "banana")
 				table.remove(state.bananas, index)
 				break
@@ -151,7 +159,11 @@ function Items.step(state, Track, track, config, entities, random: () -> number,
 		end
 		local gone = ball.bounces > config.gumball.bounces or ball.age > config.gumball.life
 		for who, entity in entities do
-			if not gone and (who ~= ball.owner or ball.age > 0.6) and near(ball, entity, 4.5) then
+			if
+				not gone
+				and (who ~= ball.owner or ball.age > 0.6)
+				and Items.touches(config, entity, ball, 1.7)
+			then
 				strike(config, events, who, entity, "gumball")
 				gone = true
 			end

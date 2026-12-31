@@ -28,7 +28,9 @@ return {
 	-- Karts collide as rectangles this size. Closing faster than speed throws both apart.
 	bump = { halfWidth = 3.5, halfLength = 3.7, speed = 6, bounce = 0.9, kick = 14, decay = 3.5 },
 	items = {
-		boxReach = 4.5,
+		boxReach = 1.8, -- half a box
+		halfWidth = 3.5, -- the kart's outline, as in bump
+		halfLength = 3.7,
 		respawn = 5,
 		roulette = 0.8, -- seconds before a picked-up item can be used
 		protection = 1.5, -- seconds you cannot be hit again after spinning

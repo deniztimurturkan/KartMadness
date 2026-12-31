@@ -31,6 +31,12 @@ local raceState = remotes:WaitForChild("RaceState")
 local raceEvent = remotes:WaitForChild("RaceEvent")
 
 local RADIUS = Config.kart.ballRadius
+local WHEELS = {
+	Vector3.new(-2.9, 0, -2.4),
+	Vector3.new(2.9, 0, -2.4),
+	Vector3.new(-2.9, 0, 2.3),
+	Vector3.new(2.9, 0, 2.3),
+}
 local TUFTS = { "leaf", "cherry", "leaf", "puff", "ears", "cherry", "puff" }
 
 local ball = Instance.new("Part")
@@ -42,7 +48,7 @@ ball.Anchored = true
 ball.CustomPhysicalProperties = PhysicalProperties.new(1, 0, 0, 100, 100)
 ball.Parent = workspace
 
-local kart = KartModel.new(nil, true)
+local kart = KartModel.new()
 local hud = Hud.new(Maps, Bot.difficulties)
 local random = Random.new()
 local function roll(): number
@@ -296,7 +302,19 @@ local function drivePlayer(input, dt: number)
 	local surfaceName = hit and hit.Instance:GetAttribute("Surface")
 	local surface = Config.surfaces[surfaceName or "road"]
 	terrain = if grounded then surfaceName or "road" else nil
-	if hit and hit.Instance:GetAttribute("Boost") then
+	local pad = hit and hit.Instance:GetAttribute("Boost")
+	local facing = CFrame.Angles(0, yaw, 0)
+	for _, corner in WHEELS do
+		if not pad and grounded then
+			local under = workspace:Raycast(
+				ball.Position + facing * corner,
+				Vector3.new(0, -(RADIUS + 1.5), 0),
+				rayParams
+			)
+			pad = under and under.Instance:GetAttribute("Boost")
+		end
+	end
+	if pad then
 		Boost.apply(boost, Config.boostPad.duration, Config.boostPad.strength)
 	end
 

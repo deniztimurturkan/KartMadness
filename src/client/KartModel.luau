@@ -60,9 +60,8 @@ local WHEEL_RADIUS = 1.1
 local ACROSS = CFrame.Angles(0, math.pi / 2, 0)
 
 -- body: kart color. critter: the driver's color. tuft: what sits on the driver's head.
--- Every piece is its own named model. detailed outlines each one; otherwise the kart is outlined
--- as a whole (Roblox only draws about 30 outlines at once).
-function KartModel.new(style: { body: Color3, critter: Color3, tuft: string }?, detailed: boolean?)
+-- Every piece is its own named model.
+function KartModel.new(style: { body: Color3, critter: Color3, tuft: string }?)
 	local look = style or { body = Palette.apricot, critter = Palette.cream, tuft = "ears" }
 	local model = Instance.new("Model")
 	model.Name = "Kart"
@@ -79,9 +78,6 @@ function KartModel.new(style: { body: Color3, critter: Color3, tuft: string }?, 
 		local made = Instance.new("Model")
 		made.Name = name
 		made.Parent = model
-		if detailed then
-			outline(made)
-		end
 		return made
 	end
 
@@ -224,9 +220,8 @@ function KartModel.new(style: { body: Color3, critter: Color3, tuft: string }?, 
 		ball(0.8, Vector3.new(0, 2.8, 0.8), Palette.bubblegum)
 	end
 
-	if not detailed then
-		outline(model)
-	end
+	-- One outline for the whole kart: each extra one costs frame rate.
+	outline(model)
 
 	local sparks, sparkles, dust = {}, {}, {}
 	for _, x in { -2.9, 2.9 } do

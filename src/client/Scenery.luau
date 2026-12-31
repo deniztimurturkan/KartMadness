@@ -70,6 +70,7 @@ function Scenery.maker(parent: Instance)
 		p.CanCollide = false
 		p.CanQuery = false
 		p.CanTouch = false
+		p.CastShadow = false
 		return p
 	end
 

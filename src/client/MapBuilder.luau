@@ -196,13 +196,16 @@ function MapBuilder.build(id: string, map)
 			)
 			curb.CanCollide = false
 			curb.CanQuery = false
+			curb.CastShadow = false
 			local rail = strip(edge - 0.5, Vector2.new(1.4, 1.2), 2.4, theme.rail)
 			rail.CanQuery = false
+			rail.CastShadow = false
 			-- A tall unseen wall behind the rail keeps karts on the track.
 			-- Set in from the rail so the wheels, which reach past the ball, don't sink into it.
 			local wall = strip(edge - 2.6, Vector2.new(1, 8), 3.5, theme.rail)
 			wall.Transparency = 1
 			wall.CanQuery = false
+			wall.CastShadow = false
 			if i % 3 == 0 then
 				local at = offset(a, edge - 0.5)
 				make.decor(Vector3.new(1.2, 3.2, 1.2), CFrame.new(at + Vector3.new(0, 1.3, 0)), Palette.cream)
