@@ -350,6 +350,20 @@ local function scatter(context, count: number, gap: number, spread: number, plac
 	end
 end
 
+-- A spot beside the road at `fraction` with at least `room` studs clear of every part of it.
+local function besideRoad(context, fraction: number, distance: number, room: number)
+	for extra = 0, 300, 20 do
+		for _, side in { -1, 1 } do
+			local at = context.placed(fraction, 0)
+				* CFrame.new(side * (context.outer + distance + extra), 0, 0)
+			if context.clearance(at.X, at.Z) >= room then
+				return at
+			end
+		end
+	end
+	return context.placed(fraction, 0) * CFrame.new(context.outer + distance + 300, 0, 0)
+end
+
 local function clouds(make, context)
 	for _ = 1, 22 do
 		local random = context.random
@@ -425,7 +439,7 @@ function Scenery.decorate(make, id: string, context)
 		scatter(context, 24, 16, 80, function(at)
 			mushroom(make, at, random)
 		end)
-		scatter(context, 110, 2, 45, function(at)
+		scatter(context, 60, 2, 45, function(at)
 			flower(make, at, random)
 		end)
 		scatter(context, 60, 2, 50, function(at)
@@ -433,7 +447,7 @@ function Scenery.decorate(make, id: string, context)
 			firefly.Material = Enum.Material.Neon
 		end)
 		-- Waterfall beside the Treetop Bridge.
-		local beside = context.placed(0.55, 0) * CFrame.new(context.outer + 40, 0, 0)
+		local beside = besideRoad(context, 0.55, 40, 30)
 		local top = beside.Position.Y + 30
 		make.decor(
 			Vector3.new(24, top - context.floor, 20),
@@ -471,7 +485,7 @@ function Scenery.decorate(make, id: string, context)
 		scatter(context, 18, 4, 40, function(at)
 			jellyfish(make, at + Vector3.new(0, random:NextNumber(18, 38), 0))
 		end)
-		local whale = context.placed(0.5, 0) * CFrame.new(-(context.outer + 34), 22, 0)
+		local whale = besideRoad(context, 0.5, 34, 24) * CFrame.new(0, 22, 0)
 		make.decor(Vector3.new(20, 16, 34), whale, Palette.periwinkle)
 		make.ball(21, (whale * CFrame.new(0, 0, -17)).Position, Palette.periwinkle)
 		make.ball(14, (whale * CFrame.new(0, 0, 18)).Position, Palette.periwinkle)
@@ -480,7 +494,7 @@ function Scenery.decorate(make, id: string, context)
 			make.ball(2.4, (whale * CFrame.new(side * 9.6, 0, -21)).Position, Palette.ink)
 		end
 		-- Treasure chest beside the tunnel.
-		local chest = context.placed(0.52, 0) * CFrame.new(context.outer + 12, 0, 0)
+		local chest = besideRoad(context, 0.52, 12, 8)
 		local bed = Vector3.new(chest.X, context.floor, chest.Z)
 		make.decor(Vector3.new(10, 6, 7), CFrame.new(bed + Vector3.new(0, 3, 0)), Palette.cocoa)
 		make.decor(Vector3.new(10, 1, 7.4), CFrame.new(bed + Vector3.new(0, 6.5, 0)), Palette.butter)

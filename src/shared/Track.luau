@@ -1,11 +1,7 @@
--- A closed track sampled evenly from a map's outline. Plain numbers only.
+-- A closed track sampled evenly from a map's corners. Plain numbers only.
 local Track = {}
 
 local SPACING = 8
-
-local function spline(a, b, c, d, t)
-	return 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ^ 3)
-end
 
 local function height(keys, fraction)
 	local count = #keys
@@ -21,33 +17,83 @@ local function height(keys, fraction)
 	return keys[1][2]
 end
 
-function Track.new(map)
-	local points, count = map.points, #map.points
-	local dense, lengths, total = {}, {}, 0
-	for i = 1, count do
-		local a, b = points[(i - 2) % count + 1], points[i]
-		local c, d = points[i % count + 1], points[(i + 1) % count + 1]
-		for step = 0, 19 do
-			local t = step / 20
-			table.insert(dense, { spline(a[1], b[1], c[1], d[1], t), spline(a[2], b[2], c[2], d[2], t) })
+-- Straights joined by arcs. Returns closely spaced { x, z } points, starting at the first corner.
+local function outline(corners)
+	local count = #corners
+	local arcs = {}
+	for i, corner in corners do
+		local before, after = corners[(i - 2) % count + 1], corners[i % count + 1]
+		local ux, uz = before[1] - corner[1], before[2] - corner[2]
+		local vx, vz = after[1] - corner[1], after[2] - corner[2]
+		local u, v = math.sqrt(ux * ux + uz * uz), math.sqrt(vx * vx + vz * vz)
+		ux, uz, vx, vz = ux / u, uz / u, vx / v, vz / v
+		local radius = corner[3]
+		local turn = math.acos(math.clamp(-(ux * vx + uz * vz), -1, 1))
+		local reach = radius * math.tan(turn / 2)
+		local arc = {
+			reach = reach,
+			edge = v, -- distance to the next corner
+			from = { corner[1] + ux * reach, corner[2] + uz * reach },
+			to = { corner[1] + vx * reach, corner[2] + vz * reach },
+			points = {},
+		}
+		if reach > 0.01 then
+			local bx, bz = ux + vx, uz + vz
+			local size = math.sqrt(bx * bx + bz * bz)
+			local away = radius / math.cos(turn / 2)
+			local cx, cz = corner[1] + bx / size * away, corner[2] + bz / size * away
+			local first = math.atan2(arc.from[2] - cz, arc.from[1] - cx)
+			local last = math.atan2(arc.to[2] - cz, arc.to[1] - cx)
+			local sweep = (last - first + math.pi) % (2 * math.pi) - math.pi
+			local steps = math.max(2, math.ceil(radius * math.abs(sweep) / 2))
+			for step = 0, steps do
+				local angle = first + sweep * step / steps
+				table.insert(arc.points, { cx + math.cos(angle) * radius, cz + math.sin(angle) * radius })
+			end
+		else
+			arc.points = { { corner[1], corner[2] } }
+		end
+		arcs[i] = arc
+	end
+
+	local dense = {}
+	for i, arc in arcs do
+		local following = arcs[i % count + 1]
+		assert(
+			arc.reach + following.reach <= arc.edge + 0.01,
+			"corner " .. i .. " is too wide for its straight"
+		)
+		for _, p in arc.points do
+			table.insert(dense, p)
+		end
+		local ax, az, bx, bz = arc.to[1], arc.to[2], following.from[1], following.from[2]
+		local steps = math.floor(math.sqrt((bx - ax) ^ 2 + (bz - az) ^ 2) / 2)
+		for step = 1, steps - 1 do
+			table.insert(dense, { ax + (bx - ax) * step / steps, az + (bz - az) * step / steps })
 		end
 	end
+	return dense
+end
+
+function Track.new(map)
+	local dense = outline(map.corners)
+	local lengths, total = {}, 0
 	for i, p in dense do
 		local q = dense[i % #dense + 1]
 		lengths[i] = total
 		total += math.sqrt((q[1] - p[1]) ^ 2 + (q[2] - p[2]) ^ 2)
 	end
 
-	local scale = map.length / total
-	local centreX, centreY = 0, 0
-	for _, p in points do
-		centreX += p[1] / count
-		centreY += p[2] / count
+	-- Centre the track on the origin.
+	local minX, maxX, minZ, maxZ = math.huge, -math.huge, math.huge, -math.huge
+	for _, p in dense do
+		minX, maxX = math.min(minX, p[1]), math.max(maxX, p[1])
+		minZ, maxZ = math.min(minZ, p[2]), math.max(maxZ, p[2])
 	end
+	local centreX, centreZ = (minX + maxX) / 2, (minZ + maxZ) / 2
 
-	local n = math.round(map.length / SPACING)
-	local track =
-		{ samples = {}, count = n, length = map.length, spacing = map.length / n, width = map.width }
+	local n = math.round(total / SPACING)
+	local track = { samples = {}, count = n, length = total, spacing = total / n, width = map.width }
 	local j = 1
 	for i = 1, n do
 		local target = (i - 1) / n * total
@@ -58,8 +104,8 @@ function Track.new(map)
 		local span = (if j == #dense then total else lengths[j + 1]) - lengths[j]
 		local t = (target - lengths[j]) / span
 		track.samples[i] = {
-			x = (p[1] + (q[1] - p[1]) * t - centreX) * scale,
-			z = (p[2] + (q[2] - p[2]) * t - centreY) * scale,
+			x = p[1] + (q[1] - p[1]) * t - centreX,
+			z = p[2] + (q[2] - p[2]) * t - centreZ,
 			y = height(map.heights, (i - 1) / n),
 			s = (i - 1) * track.spacing,
 		}
@@ -73,8 +119,9 @@ function Track.new(map)
 	end
 	for i, sample in track.samples do
 		local a, b = track.samples[(i - 4) % n + 1], track.samples[(i + 2) % n + 1]
-		local turn = math.abs((b.yaw - a.yaw + math.pi) % (2 * math.pi) - math.pi)
-		sample.radius = 6 * track.spacing / math.max(turn, 1e-4)
+		local turn = (b.yaw - a.yaw + math.pi) % (2 * math.pi) - math.pi
+		sample.radius = 6 * track.spacing / math.max(math.abs(turn), 1e-4)
+		sample.bend = math.sign(turn) -- 1 turns left, -1 right
 	end
 	return track
 end

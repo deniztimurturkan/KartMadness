@@ -4,7 +4,7 @@ local UserInputService = game:GetService("UserInputService")
 local Input = {}
 
 -- Set by the on-screen buttons in Hud.
-Input.touch = { left = false, right = false, brake = false, drift = false, reset = false }
+Input.touch = { left = false, right = false, brake = false, drift = false, reset = false, item = false }
 
 local Key = Enum.KeyCode
 local Pad = Enum.UserInputType.Gamepad1
@@ -75,6 +75,9 @@ function Input.read()
 			or padDown(Key.ButtonA, Key.ButtonR1)
 			or touch.drift,
 		reset = down(Key.R) or padDown(Key.ButtonY) or touch.reset,
+		item = down(Key.E, Key.LeftControl, Key.RightControl)
+			or padDown(Key.ButtonX, Key.ButtonB)
+			or touch.item,
 	}
 end
 

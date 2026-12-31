@@ -246,10 +246,14 @@ function MapBuilder.build(id: string, map)
 		puddle:SetAttribute("Surface", "mud")
 	end
 
-	local blocks = {}
+	-- What the bots need to know about the road.
+	local course = { blocks = {}, pads = {} }
 	for _, block in map.blocks do
 		Scenery.obstacle(make, id, placed(block[1], block[2]))
-		table.insert(blocks, { s = block[1] * track.length, side = block[2] * half })
+		table.insert(course.blocks, { s = block[1] * track.length, side = block[2] * half })
+	end
+	for _, pad in map.pads do
+		table.insert(course.pads, { s = pad[1] * track.length, side = pad[2] * half })
 	end
 
 	-- Start line.
@@ -291,7 +295,7 @@ function MapBuilder.build(id: string, map)
 
 	light(theme)
 	model.Parent = workspace
-	return { model = model, track = track, blocks = blocks, floor = floorTop }
+	return { model = model, track = track, course = course, floor = floorTop }
 end
 
 return MapBuilder

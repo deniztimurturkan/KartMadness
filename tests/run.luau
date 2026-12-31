@@ -65,10 +65,10 @@ test("counter-steering widens a drift without reversing it", function()
 	assert(tight < wide and wide < 0)
 end)
 test("drift tiers", function()
-	assert(driftFor(0.5) == nil)
-	assert(driftFor(0.9) == drift.tiers[1])
-	assert(driftFor(1.8) == drift.tiers[2])
-	assert(driftFor(2.8) == drift.tiers[3])
+	assert(driftFor(drift.tiers[1].held - 0.1) == nil)
+	for _, tier in drift.tiers do
+		assert(driftFor(tier.held) == tier)
+	end
 end)
 test("no drift when slow or going straight", function()
 	local state = Drift.new()
@@ -107,6 +107,32 @@ local Track = require("../src/shared/Track")
 local Race = require("../src/shared/Race")
 local Bot = require("../src/shared/Bot")
 
+local function courseOf(map, track)
+	local course = { blocks = {}, pads = {} }
+	for key, list in course do
+		for _, item in map[key] do
+			table.insert(list, { s = item[1] * track.length, side = item[2] * map.width / 2 })
+		end
+	end
+	return course
+end
+
+test("only a fast hit throws karts apart", function()
+	local bump = Config.bump
+	assert(Physics.bump(bump, bump.distance + 1, 0, -50, 0) == nil)
+	local nx, _, overlap, throw = Physics.bump(bump, 4, 0, -1, 0)
+	assert(nx == 1 and overlap == bump.distance - 4 and throw == 0)
+	local _, _, _, hard = Physics.bump(bump, 4, 0, -20, 0)
+	assert(hard > 20)
+	local _, _, _, parting = Physics.bump(bump, 4, 0, 20, 0)
+	assert(parting == 0)
+end)
+test("normal steering cannot turn as tightly as a drift", function()
+	local steering = math.abs(Physics.yawRate(kart, drift, 1, kart.topSpeed, 0))
+	local drifting = math.abs(Physics.yawRate(kart, drift, 1, kart.topSpeed, 1))
+	assert(drifting > steering * 1.5)
+end)
+
 for _, id in Maps.order do
 	local map = Maps[id]
 	local track = Track.new(map)
@@ -140,10 +166,8 @@ for _, id in Maps.order do
 				state = (state * 48271) % 2147483647
 				return state / 2147483647
 			end
-			local blocks = {}
-			for _, block in map.blocks do
-				table.insert(blocks, { s = block[1] * track.length, side = block[2] * map.width / 2 })
-			end
+			local course = courseOf(map, track)
+			local fastest, slowest = math.huge, 0
 			for _, profile in Bot.roster do
 				local bot = Bot.new(profile, difficulty, random)
 				local start = track.length - 40
@@ -156,18 +180,89 @@ for _, id in Maps.order do
 					time += DT
 					Race.update(
 						racer,
-						Bot.step(bot, Track, Physics, Config, track, blocks, 0, random, DT),
+						Bot.step(bot, Track, Physics, Config, track, course, 0, random, DT),
 						time
 					)
 				end
 				assert(racer.finishTime, profile.name .. " never finished, lap " .. racer.lap)
-				if profile.name == "Mochi" then
-					print(`  {id} {key}: Mochi lap about {math.round(racer.finishTime / 3)} s`)
-				end
+				fastest, slowest = math.min(fastest, racer.finishTime), math.max(slowest, racer.finishTime)
 			end
+			print(`  {id} {key}: laps {math.round(fastest / 3)} to {math.round(slowest / 3)} s`)
+			assert(slowest - fastest > 6, "bots finish in a bunch")
 		end)
 	end
 end
+
+local Items = require("../src/shared/Items")
+
+local function entity(x: number, z: number, place: number?)
+	return { x = x, y = 0, z = z, yaw = 0, speed = 60, place = place or 4, record = Items.record() }
+end
+
+test("item odds add to 100 and leaders never roll a berry-heavy mix", function()
+	for place, odds in Config.items.odds do
+		local total = 0
+		for _, chance in odds do
+			total += chance
+		end
+		assert(total == 100, "place " .. place)
+	end
+	assert(Items.roll(Config.items, 8, 0) == "berry")
+	assert(Items.roll(Config.items, 8, 0.999) == "shield")
+	assert(Items.roll(Config.items, 1, 0.2) == "banana")
+end)
+test("a box gives one item, then respawns", function()
+	local track = Track.new(Maps.dunes)
+	local state = Items.new(Track, track, { 0.03 })
+	local box = state.boxes[1]
+	local driver = entity(box.x, box.z)
+	Items.step(state, Track, track, Config.items, { driver }, function()
+		return 0
+	end, DT)
+	assert(driver.record.held == "berry" and box.wait == Config.items.respawn)
+	assert(Items.use(state, Config.items, 1, driver) == nil, "usable during the roulette")
+	driver.record.ready = 0
+	assert(Items.use(state, Config.items, 1, driver) == "berry" and driver.record.held == nil)
+end)
+test("a banana spins a rival once, and a shield blocks it", function()
+	local track = Track.new(Maps.dunes)
+	local function drop(victim)
+		local state = Items.new(Track, track, {})
+		local owner = entity(0, 0)
+		owner.record.held = "banana"
+		Items.use(state, Config.items, 1, owner)
+		victim.x, victim.z = state.bananas[1].x, state.bananas[1].z
+		local events = Items.step(state, Track, track, Config.items, { owner, victim }, math.random, DT)
+		assert(#state.bananas == 0)
+		return events
+	end
+	local victim = entity(0, 0)
+	assert(drop(victim)[1].kind == "hit")
+	assert(#drop(victim) == 0, "hit again while protected")
+	local shielded = entity(0, 0)
+	shielded.record.shield = 5
+	assert(drop(shielded)[1].kind == "blocked" and shielded.record.shield == 0)
+end)
+test("a gumball bounces off the edges and then disappears", function()
+	local track = Track.new(Maps.dunes)
+	local state = Items.new(Track, track, {})
+	local x, _, z, yaw = Track.point(track, 100, 0)
+	local shooter = entity(x, z)
+	shooter.yaw = yaw + 1
+	shooter.record.held = "gumball"
+	Items.use(state, Config.items, 1, shooter)
+	local most = 0
+	for _ = 1, 60 * 8 do
+		local ball = state.balls[1]
+		if ball then
+			most = math.max(most, ball.bounces)
+			local _, _, side = Track.locate(track, ball.x, ball.z)
+			assert(math.abs(side) <= track.width / 2 + 6, "left the road")
+		end
+		Items.step(state, Track, track, Config.items, {}, math.random, DT)
+	end
+	assert(most >= 1 and #state.balls == 0)
+end)
 
 test("cutting the track gives no lap", function()
 	local racer = Race.new(800)

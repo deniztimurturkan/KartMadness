@@ -13,12 +13,14 @@ local Maps = require(Shared:WaitForChild("Maps"))
 local Track = require(Shared:WaitForChild("Track"))
 local Race = require(Shared:WaitForChild("Race"))
 local Bot = require(Shared:WaitForChild("Bot"))
+local Items = require(Shared:WaitForChild("Items"))
 local Palette = require(Shared:WaitForChild("Palette"))
 
 local Input = require(script:WaitForChild("Input"))
 local KartModel = require(script:WaitForChild("KartModel"))
 local Hud = require(script:WaitForChild("Hud"))
 local MapBuilder = require(script:WaitForChild("MapBuilder"))
+local ItemView = require(script:WaitForChild("ItemView"))
 
 local RADIUS = Config.kart.ballRadius
 local PLAYER_SLOT = 6
@@ -59,6 +61,13 @@ local index: number? = nil
 local gasSince: number? = nil
 local stumble, rescue, lost = 0, 0, 0
 local rescueAt = Vector3.zero
+local knock = Vector3.zero -- velocity from being bumped, fades out
+local shake = 0
+local items, itemView = nil, nil
+local mine = Items.record()
+local spin, spinTime = 0, 1 -- the player's spin-out: time left and full length
+local itemHeld = false -- so one press uses one item
+local standing = 1 -- the player's place
 
 local balloon = Instance.new("Part")
 balloon.Shape = Enum.PartType.Ball
@@ -81,6 +90,7 @@ local function placePlayer(position: Vector3, heading: number)
 	ball.AssemblyAngularVelocity = Vector3.zero
 	yaw, cameraYaw, forwardSpeed, turn, slide = heading, heading, 0, 0, 0
 	boost, drift = Boost.new(), Drift.new()
+	knock, shake, spin = Vector3.zero, 0, 0
 	visualNormal = Vector3.yAxis
 end
 
@@ -118,11 +128,24 @@ local function setup()
 			model.model:PivotTo(CFrame.new(x, y + RADIUS, z) * CFrame.Angles(0, heading, 0))
 			local racer = Race.new(world.track.length)
 			racer.s = s
-			table.insert(bots, { driver = driver, kart = model, racer = racer, name = who.name })
+			table.insert(bots, {
+				driver = driver,
+				kart = model,
+				racer = racer,
+				name = who.name,
+				hop = 0,
+				record = Items.record(),
+				wait = nil :: number?,
+			})
 			table.insert(colors, color)
 		end
 	end
 	hud.setTrack(world.track, colors)
+	if itemView then
+		itemView.destroy()
+	end
+	items, itemView = Items.new(Track, world.track, Maps[mapId].boxes), ItemView.new()
+	mine, standing = Items.record(), PLAYER_SLOT
 end
 
 local function startRace(map: string, difficulty: string)
@@ -156,9 +179,14 @@ local function go()
 	-- Gas pressed in the last half second launches; far too early stumbles.
 	local held = gasSince and -gasSince
 	if held and held <= 0.5 then
-		Boost.apply(boost, 1, 0.3)
+		Boost.apply(boost, 1.2, 0.35)
 	elseif held and held > 1.5 then
 		stumble = 0.8
+	end
+	for _, rival in bots do
+		if roll() > rival.driver.profile.mistakes * 0.4 then
+			Bot.boost(rival.driver, 0.6 + roll() * 0.6, 0.3)
+		end
 	end
 end
 
@@ -215,12 +243,14 @@ local function drivePlayer(input, dt: number)
 	local right = forward:Cross(normal).Unit
 
 	-- Read the real velocity back so wall hits slow the kart.
-	local velocity = ball.AssemblyLinearVelocity
+	local velocity = ball.AssemblyLinearVelocity - knock
 	forwardSpeed = velocity:Dot(forward)
 
 	local wasDrifting = drift.direction ~= 0
+	-- Spinning out ends a drift with no reward, like rough ground does.
+	local allowed = surface.drift ~= false and spin <= 0
 	local reward =
-		Drift.step(drift, Config.drift, input.drift, input.steer, forwardSpeed, grounded, dt, surface.drift)
+		Drift.step(drift, Config.drift, input.drift, input.steer, forwardSpeed, grounded, dt, allowed)
 	if reward then
 		Boost.apply(boost, reward.duration, reward.strength)
 	end
@@ -245,44 +275,163 @@ local function drivePlayer(input, dt: number)
 			right = forward:Cross(normal).Unit
 		end
 		local throttle = input.throttle
-		if stumble > 0 then
+		if stumble > 0 or spin > 0 then
 			throttle = 0
+		end
+		if spin > 0 then
+			forwardSpeed = math.min(forwardSpeed, Config.kart.topSpeed * 0.35)
+			boost = Boost.new()
 		end
 		forwardSpeed = Physics.forward(Config.kart, surface, forwardSpeed, throttle, boost.strength, dt)
 		-- The small push along -normal keeps the ball on the ground over crests.
-		ball.AssemblyLinearVelocity = forward * forwardSpeed + right * lateral - normal * 2
+		ball.AssemblyLinearVelocity = forward * forwardSpeed + right * lateral - normal * 2 + knock
+		knock *= math.exp(-Config.bump.decay * dt)
 	end
 
 	stumble = math.max(0, stumble - dt)
+	spin = math.max(0, spin - dt)
 	Boost.step(boost, dt)
 	visualNormal = visualNormal:Lerp(normal, 1 - math.exp(-10 * dt)).Unit
 end
 
--- Karts shove each other apart.
+local function velocityOf(driver): (number, number)
+	return -math.sin(driver.yaw) * driver.speed + driver.knockX,
+		-math.cos(driver.yaw) * driver.speed + driver.knockZ
+end
+
+-- Sends a bot flying along (x, z) after a hard hit.
+local function throwBot(rival, x: number, z: number)
+	rival.driver.knockX += x
+	rival.driver.knockZ += z
+	rival.driver.speed *= 0.9
+	rival.hop = 1
+end
+
+-- Karts push apart when they touch, and bounce off each other when they hit fast.
 local function bump()
 	for i, a in bots do
 		local first = a.driver
 		for j = i + 1, #bots do
 			local second = bots[j].driver
-			local dx, dz = second.x - first.x, second.z - first.z
-			local distance = math.sqrt(dx * dx + dz * dz)
-			if distance < 6 and distance > 0.01 then
-				local push = (6 - distance) / 2 / distance
-				first.x, first.z = first.x - dx * push, first.z - dz * push
-				second.x, second.z = second.x + dx * push, second.z + dz * push
+			local avx, avz = velocityOf(first)
+			local bvx, bvz = velocityOf(second)
+			local nx, nz, overlap, throw =
+				Physics.bump(Config.bump, second.x - first.x, second.z - first.z, bvx - avx, bvz - avz)
+			if nx then
+				first.x, first.z = first.x - nx * overlap / 2, first.z - nz * overlap / 2
+				second.x, second.z = second.x + nx * overlap / 2, second.z + nz * overlap / 2
+				if throw > 0 then
+					throwBot(a, -nx * throw, -nz * throw)
+					throwBot(bots[j], nx * throw, nz * throw)
+				end
 			end
 		end
-		local away = Vector3.new(first.x - ball.Position.X, 0, first.z - ball.Position.Z)
-		if
-			away.Magnitude < 5.5
-			and away.Magnitude > 0.01
-			and math.abs(first.y + RADIUS - ball.Position.Y) < 6
-		then
-			local overlap = 5.5 - away.Magnitude
-			first.x += away.Unit.X * overlap
-			first.z += away.Unit.Z * overlap
-			if not ball.Anchored then
-				ball.AssemblyLinearVelocity -= away.Unit * overlap * 3
+
+		if ball.Anchored or math.abs(first.y + RADIUS - ball.Position.Y) >= 6 then
+			continue
+		end
+		local vx, vz = velocityOf(first)
+		local velocity = ball.AssemblyLinearVelocity
+		local nx, nz, overlap, throw = Physics.bump(
+			Config.bump,
+			ball.Position.X - first.x,
+			ball.Position.Z - first.z,
+			velocity.X - vx,
+			velocity.Z - vz
+		)
+		if nx then
+			local normal = Vector3.new(nx, 0, nz)
+			first.x, first.z = first.x - nx * overlap / 2, first.z - nz * overlap / 2
+			ball.CFrame += normal * overlap / 2
+			if throw > 0 then
+				throwBot(a, -nx * throw, -nz * throw)
+				knock += normal * throw
+				ball.AssemblyLinearVelocity += normal * throw
+				hop, shake = 1, 0.35
+			end
+		end
+	end
+end
+
+local function place(): number
+	local result = 1
+	for _, rival in bots do
+		if Race.ahead(rival.racer, me) then
+			result += 1
+		end
+	end
+	return result
+end
+
+-- Entity 1 is the player; bot i is entity i + 1.
+local function runItems(pressed: boolean, dt: number)
+	local position = ball.Position
+	standing = place()
+	local entities = {
+		{
+			-- Out of reach while the balloon carries you or after the finish.
+			x = position.X,
+			y = if rescue > 0 or phase ~= "race" then 1e6 else position.Y - RADIUS,
+			z = position.Z,
+			yaw = yaw,
+			speed = forwardSpeed,
+			place = standing,
+			record = mine,
+		},
+	}
+	for i, rival in bots do
+		local driver = rival.driver
+		local rank = 1
+		if Race.ahead(me, rival.racer) then
+			rank += 1
+		end
+		for _, other in bots do
+			if Race.ahead(other.racer, rival.racer) then
+				rank += 1
+			end
+		end
+		entities[i + 1] = {
+			x = driver.x,
+			y = if rival.racer.finishTime then 1e6 else driver.y,
+			z = driver.z,
+			yaw = driver.yaw,
+			speed = driver.speed,
+			place = rank,
+			record = rival.record,
+		}
+	end
+
+	if pressed and not itemHeld and spin <= 0 and phase == "race" and rescue <= 0 then
+		if Items.use(items, Config.items, 1, entities[1]) == "berry" then
+			Boost.apply(boost, Config.items.berry.duration, Config.items.berry.strength)
+		end
+	end
+	itemHeld = pressed
+
+	-- Bots wait a moment, then use what they hold.
+	for i, rival in bots do
+		local record, driver = rival.record, rival.driver
+		if record.held and record.ready <= 0 and driver.spin <= 0 and not rival.racer.finishTime then
+			if not rival.wait then
+				local window = driver.difficulty.itemWait
+				rival.wait = (window[1] + (window[2] - window[1]) * roll()) * (driver.profile.patience or 1)
+			end
+			rival.wait -= dt
+			if rival.wait <= 0 then
+				rival.wait = nil
+				if Items.use(items, Config.items, i + 1, entities[i + 1]) == "berry" then
+					Bot.boost(driver, Config.items.berry.duration, Config.items.berry.strength)
+				end
+			end
+		end
+	end
+
+	for _, event in Items.step(items, Track, world.track, Config.items, entities, roll, dt) do
+		if event.kind == "hit" then
+			if event.who == 1 then
+				spin, spinTime, shake = event.spin, event.spin, 0.4
+			else
+				bots[event.who - 1].driver.spin = event.spin
 			end
 		end
 	end
@@ -306,7 +455,7 @@ RunService.PreSimulation:Connect(function(dt: number)
 
 	timer += dt
 	if phase == "results" then
-		input = { throttle = 0, steer = 0, drift = false, reset = false }
+		input = { throttle = 0, steer = 0, drift = false, reset = false, item = false }
 	end
 	if phase == "race" and input.reset and rescue <= 0 then
 		startRescue()
@@ -328,10 +477,11 @@ RunService.PreSimulation:Connect(function(dt: number)
 
 	for _, rival in bots do
 		local gap = Race.progress(me) - Race.progress(rival.racer)
-		local botS = Bot.step(rival.driver, Track, Physics, Config, world.track, world.blocks, gap, roll, dt)
+		local botS = Bot.step(rival.driver, Track, Physics, Config, world.track, world.course, gap, roll, dt)
 		Race.update(rival.racer, botS, timer)
 	end
 	bump()
+	runItems(input.item, dt)
 
 	if phase == "race" and me.finishTime then
 		finish()
@@ -339,16 +489,6 @@ RunService.PreSimulation:Connect(function(dt: number)
 end)
 
 local camera = workspace.CurrentCamera
-
-local function place(): number
-	local result = 1
-	for _, rival in bots do
-		if Race.ahead(rival.racer, me) then
-			result += 1
-		end
-	end
-	return result
-end
 
 RunService:BindToRenderStep("KartView", Enum.RenderPriority.Camera.Value, function(dt: number)
 	if not world then
@@ -360,7 +500,8 @@ RunService:BindToRenderStep("KartView", Enum.RenderPriority.Camera.Value, functi
 	hop = math.max(0, hop - dt * 4)
 
 	local position = ball.Position + Vector3.yAxis * math.sin(hop * math.pi) * 0.6
-	kart.model:PivotTo(CFrame.lookAlong(position, forward, visualNormal) * CFrame.Angles(0, slide, 0))
+	local twirl = if spin > 0 then (1 - spin / spinTime) * math.pi * 4 else 0
+	kart.model:PivotTo(CFrame.lookAlong(position, forward, visualNormal) * CFrame.Angles(0, slide + twirl, 0))
 	balloon.Position = position + Vector3.yAxis * 9
 
 	local tier = if drift.direction ~= 0 then Drift.tier(Config.drift, drift.charge) else 0
@@ -368,12 +509,21 @@ RunService:BindToRenderStep("KartView", Enum.RenderPriority.Camera.Value, functi
 	kart.setTerrain(if math.abs(forwardSpeed) > 8 then terrain else nil)
 
 	hud.moveDot(1, ball.Position.X, ball.Position.Z)
+	local records, places = { mine }, { kart.model:GetPivot().Position }
+	for i, rival in bots do
+		records[i + 1], places[i + 1] = rival.record, rival.kart.model:GetPivot().Position
+	end
+	itemView.update(items, records, places, dt)
 	for i, rival in bots do
 		local driver = rival.driver
 		local at = Vector3.new(driver.x, driver.y + RADIUS, driver.z)
 		local ease = 1 - math.exp(-20 * dt)
+		rival.hop = math.max(0, rival.hop - dt * 4)
+		at += Vector3.yAxis * math.sin(rival.hop * math.pi) * 0.8
+		-- driver.spin counts down, so this turns the kart round while it lasts.
+		local facing = driver.yaw + driver.spin * math.pi * 3
 		rival.kart.model:PivotTo(
-			rival.kart.model:GetPivot():Lerp(CFrame.new(at) * CFrame.Angles(0, driver.yaw, 0), ease)
+			rival.kart.model:GetPivot():Lerp(CFrame.new(at) * CFrame.Angles(0, facing, 0), ease)
 		)
 		hud.moveDot(i + 1, driver.x, driver.z)
 	end
@@ -388,11 +538,24 @@ RunService:BindToRenderStep("KartView", Enum.RenderPriority.Camera.Value, functi
 		local difference = (yaw - cameraYaw + math.pi) % (2 * math.pi) - math.pi
 		cameraYaw += difference * (1 - math.exp(-8 * dt))
 		local behind = CFrame.Angles(0, cameraYaw, 0).LookVector * -18
-		camera.CFrame =
-			CFrame.lookAt(ball.Position + behind + Vector3.yAxis * 8, ball.Position + Vector3.yAxis * 2)
+		shake = math.max(0, shake - dt)
+		local jolt = Vector3.new(roll() - 0.5, roll() - 0.5, roll() - 0.5) * shake * 3
+		camera.CFrame = CFrame.lookAt(
+			ball.Position + behind + Vector3.yAxis * 8 + jolt,
+			ball.Position + Vector3.yAxis * 2
+		)
 	end
-	local fov = if boost.strength > 0 then 82 else 70
-	camera.FieldOfView += (fov - camera.FieldOfView) * (1 - math.exp(-6 * dt))
+	-- The view widens a little with speed and a lot on a boost.
+	local rush = if phase == "race" and boost.strength > 0 then boost.strength else 0
+	local fov = 70
+	if phase == "race" then
+		fov += 8 * math.clamp(forwardSpeed / Config.kart.topSpeed, 0, 1)
+	end
+	if rush > 0 then
+		fov += 12 + rush * 40
+	end
+	camera.FieldOfView += (fov - camera.FieldOfView) * (1 - math.exp(-(if rush > 0 then 12 else 4) * dt))
+	hud.rush(rush)
 
 	local tint = Lighting:FindFirstChild("KartColor")
 	if tint then
@@ -415,6 +578,8 @@ RunService:BindToRenderStep("KartView", Enum.RenderPriority.Camera.Value, functi
 	end
 	hud.update({
 		place = place(),
+		item = mine.held,
+		rolling = mine.ready > 0,
 		lap = math.min(me.lap + 1, Race.LAPS),
 		laps = Race.LAPS,
 		time = math.max(timer, 0),

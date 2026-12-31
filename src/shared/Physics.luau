@@ -45,4 +45,24 @@ function Physics.yawRate(kart, drift, steer: number, speed: number, driftDirecti
 	return -steer * kart.turnRate * authority
 end
 
+-- Two karts: (dx, dz) points from the first to the second, (vx, vz) is the second's velocity
+-- minus the first's. Returns the unit normal, how far they overlap, and the speed each is thrown
+-- at (0 for a gentle touch). Returns nil when they are apart.
+function Physics.bump(config, dx: number, dz: number, vx: number, vz: number)
+	local distance = math.sqrt(dx * dx + dz * dz)
+	if distance >= config.distance then
+		return nil
+	end
+	local nx, nz = 1, 0
+	if distance > 0.01 then
+		nx, nz = dx / distance, dz / distance
+	end
+	local closing = -(vx * nx + vz * nz)
+	local throw = 0
+	if closing > config.speed then
+		throw = closing * (1 + config.bounce) / 2 + config.kick
+	end
+	return nx, nz, config.distance - distance, throw
+end
+
 return Physics

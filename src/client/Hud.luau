@@ -86,6 +86,12 @@ local function clock(time: number): string
 end
 
 local ORDINAL = { "st", "nd", "rd" }
+local ITEMS = {
+	berry = { name = "Zoom Berry", color = Palette.bubblegum },
+	banana = { name = "Banana Peel", color = Palette.butter },
+	gumball = { name = "Gumball", color = Palette.apricot },
+	shield = { name = "Bubble Shield", color = Palette.aqua },
+}
 
 -- maps: the Maps table. difficulties: Bot.difficulties.
 function Hud.new(maps, difficulties)
@@ -109,6 +115,9 @@ function Hud.new(maps, difficulties)
 	local map = panel(race, Vector2.new(0, 0.5), UDim2.new(0, 16, 0.5, 0), UDim2.fromOffset(150, 150))
 	map.BackgroundTransparency = 0.25
 
+	local slot = panel(race, Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 14), UDim2.fromOffset(170, 56))
+	local slotText = label(slot, UDim2.new(), UDim2.fromScale(1, 1), 20)
+
 	local shapes = {}
 	for index, shape in TIER_SHAPES do
 		local frame = panel(
@@ -130,6 +139,7 @@ function Hud.new(maps, difficulties)
 	holdButton(touch, "RIGHT", UDim2.new(0, 165, 1, -90), "right")
 	holdButton(touch, "DRIFT", UDim2.new(1, -70, 1, -90), "drift")
 	holdButton(touch, "BRAKE", UDim2.new(1, -165, 1, -90), "brake")
+	holdButton(touch, "ITEM", UDim2.new(1, -70, 1, -185), "item")
 	holdButton(touch, "RESCUE", UDim2.new(1, -54, 0, 150), "reset")
 
 	local hud = { onStart = nil, onAgain = nil, onMenu = nil }
@@ -195,6 +205,18 @@ function Hud.new(maps, difficulties)
 		hud.onMenu()
 	end)
 
+	-- Speed lines round the edge of the screen while boosting.
+	local streaks, flicker = {}, Random.new()
+	for index = 1, 22 do
+		local line = Instance.new("Frame")
+		line.AnchorPoint = Vector2.new(0.5, 0.5)
+		line.BackgroundColor3 = Palette.cream
+		line.BorderSizePixel = 0
+		line.Visible = false
+		line.Parent = race
+		streaks[index] = line
+	end
+
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
 	local function focus(object: GuiObject?)
@@ -247,12 +269,35 @@ function Hud.new(maps, difficulties)
 		dots[index].Position = UDim2.new(0.5, x * scale, 0.5, z * scale)
 	end
 
+	-- strength: the running boost, 0 to hide the lines.
+	function hud.rush(strength: number)
+		for index, line in streaks do
+			line.Visible = strength > 0
+			if strength > 0 then
+				local angle = (index + flicker:NextNumber()) / #streaks * math.pi * 2
+				local reach = flicker:NextNumber(0.38, 0.5)
+				line.Position = UDim2.fromScale(0.5 + math.cos(angle) * reach, 0.5 + math.sin(angle) * reach)
+				line.Size = UDim2.fromOffset(flicker:NextNumber(50, 90) + strength * 200, 3)
+				line.Rotation = math.deg(angle)
+				line.BackgroundTransparency = flicker:NextNumber(0.25, 0.6)
+			end
+		end
+	end
+
 	function hud.update(state)
 		local place = state.place
 		position.Text = `{place}{ORDINAL[place] or "th"}`
 		statsText.Text =
 			`Lap {state.lap}/{state.laps}\n{clock(state.time)}\nSpeed {math.round(math.abs(state.speed))}`
 		banner.Text = state.banner
+		local item = state.item and ITEMS[state.item]
+		if state.rolling then
+			-- Flick through the names before settling.
+			local keys = { "berry", "banana", "gumball", "shield" }
+			item = ITEMS[keys[math.floor(os.clock() * 12) % 4 + 1]]
+		end
+		slot.BackgroundColor3 = if item then item.color else Palette.cream
+		slotText.Text = if item then item.name else "No item"
 		for index, frame in shapes do
 			frame.BackgroundColor3 = if index <= state.tier then TIER_COLORS[index] else Palette.cream
 		end

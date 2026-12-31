@@ -194,6 +194,7 @@ rawset(services.ReplicatedStorage, "WaitForChild", function()
 end)
 
 local balls = {}
+local kartBall = nil
 local camera = new("Camera")
 local arena = new("Folder")
 local workspace = {
@@ -233,10 +234,15 @@ environment = {
 		end,
 	},
 	moveBall = function(dt)
-		for _, part in balls do
-			if part.Name == "KartBall" and not part.Anchored then
-				part.Position += part.AssemblyLinearVelocity * roblox.Vector3.new(1, 0, 1) * dt
+		if not kartBall then
+			for _, part in balls do
+				if part.Name == "KartBall" then
+					kartBall = part
+				end
 			end
+		end
+		if not kartBall.Anchored then
+			kartBall.Position += kartBall.AssemblyLinearVelocity * roblox.Vector3.new(1, 0, 1) * dt
 		end
 	end,
 	Vector3 = roblox.Vector3,
@@ -344,6 +350,7 @@ for _, id in Maps.order do
 		local x, _, z = Track.point(track, s + 40, 0)
 		local turn = flat:Cross(roblox.Vector3.new(x - at.X, 0, z - at.Z).Unit).Y
 		keys.W, keys.A, keys.D = true, turn > 0.05, turn < -0.05
+		keys.E = frames % 120 < 10 -- use items now and then
 		-- Stand-in physics: move the ball by its velocity.
 		environment.moveBall(DT)
 		if frames % 30 == 0 then

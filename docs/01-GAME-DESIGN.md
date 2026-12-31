@@ -18,7 +18,11 @@ Difficulties: Chill / Zippy / Zoomy.
 | Rescue / pause | R / Esc | Y / Start | buttons |
 
 ## Drift tiers (held -> boost)
-mint 0.9 s -> 0.55 s +25% / yellow 1.8 s -> 1.0 s +30% / pink 2.8 s -> 1.5 s +35%
+mint 0.6 s -> 0.8 s +30% / yellow 1.3 s -> 1.3 s +38% / pink 2.2 s -> 1.9 s +45%
+Normal steering is too wide for the sharp corners at full speed, so drifting is how you hold the inside.
+
+## Bumping
+Karts that touch push apart. Closing faster than 6 studs/s throws both off each other.
 
 ## Surfaces
 Sand slows, mud slows a lot, ice slides, boost pads give a short burst.
@@ -34,16 +38,17 @@ Bubble Shield (8 s, one hit). 1.5 s protection after a spin.
 Odds % (Berry/Banana/Gumball/Shield) 1st..8th:
 10/45/10/35, 15/35/25/25, 25/25/30/20, 30/20/30/20, 40/10/30/20, 45/5/30/20, 50/5/30/15, 55/0/30/15
 
-## Maps (lap studs, road width, tightest radius)
-- Sprinkle Dunes: 3265, 56, ~87, slopes to 5.5%, ~55 s. Hairpin, S-bend with sugar-cube chicane, 2 pads.
-- Gumdrop Jungle: 2998, 48, ~52, slopes to 6.9%, peak 28, ~52 s. Treetop bridge, 2 mud patches, stumps, 2 pads.
-- Frostfin Reef: 2461, 52, ~64, ramps to 13%, ~43 s. Ice floes, glass tunnel, iceberg slalom, 2 pads.
-All run counter-clockwise. Top-down outlines are in the PDF.
+## Maps (lap studs, road width, tightest radius) - changed after playtest, not the PDF outlines
+- Sprinkle Dunes: 3440, 76, ~65. U hairpin, zigzag, sugar-cube chicane, 2 pads.
+- Gumdrop Jungle: 3598, 68, ~60. Serpentine, treetop bridge, 2 mud patches, stumps, 2 pads.
+- Frostfin Reef: 2865, 70, ~60. Ice floes, U hairpin, glass tunnel, iceberg slalom, 2 pads.
+All run counter-clockwise. Layouts are in `src/shared/Maps.luau`.
 
 ## Bots (Chill / Zippy / Zoomy)
-Speed 84-92 / 92-98 / 98-104%. Mistakes 25/12/4%. Item wait 2-5 / 1-3 / 0.5-1.5 s. Drift tier 1/2/3.
-Karts: starter / first four / all. Coin multiplier 0.8 / 1.0 / 1.3.
-Mochi (tidy drifter), Pudding (cautious), Sprout (wide, instant items), Bubbles (few drifts),
+Speed 95-98 / 100-103 / 105-107% of the kart, times each bot's own pace (94.5-104%). Share of a drift
+boost 35 / 60 / 75%. Mistakes 20/8/2%. Item wait 2-5 / 1-3 / 0.5-1.5 s. Drift tier 2/3/3.
+Catch-up only when more than 150 studs behind. Karts and coin multipliers (0.8 / 1.0 / 1.3) come with the shop.
+Mochi (tidy drifter), Pudding (cautious), Sprout (instant items), Bubbles (few drifts),
 Maple (aggressive), Tofu (mistakes), Nimbus (holds items).
 
 ## Economy

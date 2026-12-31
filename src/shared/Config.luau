@@ -8,7 +8,7 @@ return {
 		brake = 90,
 		coast = 20,
 		overspeedDecay = 40, -- how fast you slow after a boost or onto sand
-		turnRate = 2.1, -- radians per second
+		turnRate = 1.5, -- radians per second; sharp corners need a drift
 		fullTurnSpeed = 18, -- below this, steering weakens
 		ballRadius = 2,
 	},
@@ -16,15 +16,38 @@ return {
 		minSpeed = 30,
 		minSteer = 0.3,
 		turnRate = 1.9,
-		steerInfluence = 0.7,
+		steerInfluence = 0.8,
 		grip = 5,
 		tiers = {
-			{ held = 0.9, duration = 0.55, strength = 0.25 },
-			{ held = 1.8, duration = 1.0, strength = 0.30 },
-			{ held = 2.8, duration = 1.5, strength = 0.35 },
+			{ held = 0.6, duration = 0.8, strength = 0.30 },
+			{ held = 1.3, duration = 1.3, strength = 0.38 },
+			{ held = 2.2, duration = 1.9, strength = 0.45 },
 		},
 	},
 	boostPad = { duration = 0.8, strength = 0.35 },
+	-- Karts closer than distance touch. Closing faster than speed throws both apart.
+	bump = { distance = 6, speed = 6, bounce = 0.9, kick = 14, decay = 3.5 },
+	items = {
+		boxReach = 4.5,
+		respawn = 5,
+		roulette = 0.8, -- seconds before a picked-up item can be used
+		protection = 1.5, -- seconds you cannot be hit again after spinning
+		berry = { duration = 1.5, strength = 0.4 },
+		banana = { spin = 1.1 },
+		gumball = { spin = 1.4, speed = 60, bounces = 3, life = 6 },
+		shield = { duration = 8 },
+		-- Percent chance of berry, banana, gumball, shield for 1st..8th place.
+		odds = {
+			{ 10, 45, 10, 35 },
+			{ 15, 35, 25, 25 },
+			{ 25, 25, 30, 20 },
+			{ 30, 20, 30, 20 },
+			{ 40, 10, 30, 20 },
+			{ 45, 5, 30, 20 },
+			{ 50, 5, 30, 15 },
+			{ 55, 0, 30, 15 },
+		},
+	},
 	surfaces = {
 		road = { speed = 1, grip = 9 },
 		sand = { speed = 0.7, grip = 8, drift = false },

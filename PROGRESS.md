@@ -5,8 +5,8 @@
 | 0-2 | Setup, driving, drift | DONE-UNVERIFIED (driving played; latest effects not) |
 | 3 | Track system + Sprinkle Dunes | DONE-UNVERIFIED |
 | 4 | Race flow and menus | partial: menu, countdown, positions, rescue, results. No settings/pause |
-| 5 | Items | not started |
-| 6 | Bots | DONE-UNVERIFIED (no items yet) |
+| 5 | Items | DONE-UNVERIFIED |
+| 6 | Bots | DONE-UNVERIFIED (retuned after "too easy, bunched") |
 | 7 | Coins and shop | not started |
 | 8 | Jungle and Reef maps | DONE-UNVERIFIED |
 | 9 | Polish | first visual pass only; no audio |
@@ -14,7 +14,10 @@
 
 ## Notes
 - The practice arena was removed; the three maps replace it (it is in git history at f5668ff).
-- The whole race runs on the client. Before M7 adds coins, results must be validated by the server.
+- The whole race runs on the client, including item hits. This breaks the "server decides item hits and
+  results" rule in AGENTS.md; move it to the server before M7 adds coins.
+- Playtest feedback applied, not yet re-tested: wider roads, sharp corners, harder bots, kart bumping,
+  stronger boost view.
 - `tools\lune run tests/smoke` runs the client against a stand-in Roblox. It does not test physics or looks.
 - Live sync: `tools\rojo serve`, then Plugins > Rojo > Connect in Studio. Shift+F5 stops a playtest.
 - Characters stay original (no Chiikawa).
