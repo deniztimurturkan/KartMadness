@@ -117,20 +117,38 @@ function MapBuilder.build(id: string, map)
 			icy = icy or inside(range, fraction)
 		end
 
-		local color = if i % 2 == 0 then theme.road else theme.road:Lerp(Palette.cream, 0.18)
+		-- One even color, so the pieces read as a single road. The bridge keeps its planks.
+		local color = theme.road
 		if icy then
 			color = Palette.periwinkle
 		elseif bridge then
 			color = if i % 2 == 0 then Palette.cocoa else Palette.cocoa:Lerp(Palette.apricot, 0.35)
 		end
-		local road = make.part(
-			Vector3.new(map.width, 1, length + half * turn + 0.3),
-			middle * CFrame.new(0, -0.5, 0),
-			color
-		)
+		local road: { BasePart }
+		if turn < 1e-4 then
+			-- Straight: one slab, ending exactly where the next begins.
+			road = {
+				make.part(Vector3.new(map.width, 1, length + 0.02), middle * CFrame.new(0, -0.5, 0), color),
+			}
+		else
+			-- Bend: two triangles between this cross-section and the next.
+			local function across(sample, side: number): Vector3
+				return Vector3.new(
+					sample.x - sample.tz * half * side,
+					sample.y,
+					sample.z + sample.tx * half * side
+				)
+			end
+			road = make.triangle(across(a, -1), across(a, 1), across(b, 1), color)
+			for _, wedge in make.triangle(across(a, -1), across(b, 1), across(b, -1), color) do
+				table.insert(road, wedge)
+			end
+		end
 		if icy then
-			road:SetAttribute("Surface", "ice")
-			road.Material = Enum.Material.Ice
+			for _, piece in road do
+				piece:SetAttribute("Surface", "ice")
+				piece.Material = Enum.Material.Ice
+			end
 		end
 
 		local edge = math.max(edges[i], edges[i % n + 1])

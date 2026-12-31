@@ -26,6 +26,44 @@ function Scenery.maker(parent: Instance)
 		return p
 	end
 
+	-- A flat triangle, one stud thick, with its top at a, b and c. Triangles that share corners meet
+	-- edge to edge without overlapping, which is how the bends in the road are built.
+	function make.triangle(a: Vector3, b: Vector3, c: Vector3, color: Color3): { BasePart }
+		local ab, ac, bc = b - a, c - a, c - b
+		-- Turn the corners so that bc is the longest side.
+		if ab:Dot(ab) > ac:Dot(ac) and ab:Dot(ab) > bc:Dot(bc) then
+			c, a = a, c
+		elseif ac:Dot(ac) > bc:Dot(bc) then
+			a, b = b, a
+		end
+		ab, ac, bc = b - a, c - a, c - b
+		local right = ac:Cross(ab).Unit
+		local up = bc:Cross(right).Unit
+		local back = bc.Unit
+		local height = math.abs(ab:Dot(up))
+		local down = Vector3.new(0, 0.5, 0)
+		local made = {}
+		-- Two right-angled wedges; one is skipped when the triangle is itself right-angled.
+		for _, half in
+			{
+				{ corner = b, length = math.abs(ab:Dot(back)), x = right, z = back },
+				{ corner = c, length = math.abs(ac:Dot(back)), x = -right, z = -back },
+			}
+		do
+			if half.length > 0.05 and height > 0.05 then
+				local wedge = Instance.new("WedgePart")
+				wedge.Anchored = true
+				wedge.Material = Enum.Material.SmoothPlastic
+				wedge.Size = Vector3.new(1, height, half.length)
+				wedge.CFrame = CFrame.fromMatrix((a + half.corner) / 2 - down, half.x, up, half.z)
+				wedge.Color = color
+				wedge.Parent = parent
+				table.insert(made, wedge)
+			end
+		end
+		return made
+	end
+
 	-- Looks only: nothing drives into it and the ground ray ignores it.
 	function make.decor(size: Vector3, cframe: CFrame, color: Color3, shape: Enum.PartType?): Part
 		local p = make.part(size, cframe, color, shape)

@@ -227,7 +227,7 @@ environment = {
 	Instance = {
 		new = function(className)
 			local made = new(className)
-			if className == "Part" then
+			if className == "Part" or className == "WedgePart" then
 				table.insert(balls, made)
 			end
 			return made
