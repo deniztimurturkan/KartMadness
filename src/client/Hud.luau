@@ -95,6 +95,8 @@ local ITEMS = {
 
 -- maps: the Maps table. difficulties: Bot.difficulties.
 function Hud.new(maps, difficulties)
+	local hud = { onStart = nil, onAgain = nil, onMenu = nil, onPause = nil, calm = false }
+
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "Hud"
 	gui.ResetOnSpawn = false
@@ -139,10 +141,14 @@ function Hud.new(maps, difficulties)
 	holdButton(touch, "RIGHT", UDim2.new(0, 165, 1, -90), "right")
 	holdButton(touch, "DRIFT", UDim2.new(1, -70, 1, -90), "drift")
 	holdButton(touch, "BRAKE", UDim2.new(1, -165, 1, -90), "brake")
+	local pause = button(race, "II", UDim2.fromOffset(16, 150), UDim2.fromOffset(44, 44))
+	pause.Activated:Connect(function()
+		hud.onPause()
+	end)
+
 	holdButton(touch, "ITEM", UDim2.new(1, -70, 1, -185), "item")
 	holdButton(touch, "RESCUE", UDim2.new(1, -54, 0, 150), "reset")
 
-	local hud = { onStart = nil, onAgain = nil, onMenu = nil }
 	local chosenMap, chosenDifficulty = maps.order[1], "zippy"
 
 	-- Main menu
@@ -217,18 +223,48 @@ function Hud.new(maps, difficulties)
 		streaks[index] = line
 	end
 
+	-- Pause and settings
+	local paused = panel(gui, Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(300, 300))
+	label(paused, UDim2.fromOffset(0, 8), UDim2.new(1, 0, 0, 40), 30).Text = "Paused"
+	local function option(text: string, row: number): TextButton
+		return button(paused, text, UDim2.fromOffset(30, 58 + row * 58), UDim2.fromOffset(240, 46))
+	end
+	local resume = option("Resume (P)", 0)
+	resume.BackgroundColor3 = Palette.mint
+	resume.Activated:Connect(function()
+		hud.onPause()
+	end)
+	option("Restart race", 1).Activated:Connect(function()
+		hud.onAgain()
+	end)
+	local calm = option("Reduce motion: off", 2)
+	calm.Activated:Connect(function()
+		hud.calm = not hud.calm
+		calm.Text = `Reduce motion: {if hud.calm then "on" else "off"}`
+	end)
+	option("Quit to menu (M)", 3).Activated:Connect(function()
+		hud.onMenu()
+	end)
+
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
 	local function focus(object: GuiObject?)
 		GuiService.SelectedObject = if UserInputService.GamepadEnabled then object else nil
 	end
 
-	-- screen: "menu", "race" or "results"
+	-- screen: "menu", "race", "paused" or "results"
 	function hud.show(screen: string)
 		menu.Visible = screen == "menu"
-		race.Visible = screen == "race"
+		race.Visible = screen == "race" or screen == "paused"
+		paused.Visible = screen == "paused"
 		results.Visible = screen == "results"
-		focus(if screen == "menu" then start elseif screen == "results" then again else nil)
+		focus(
+			if screen == "menu"
+				then start
+				elseif screen == "results" then again
+				elseif screen == "paused" then resume
+				else nil
+		)
 	end
 
 	-- Minimap dots

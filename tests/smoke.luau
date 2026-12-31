@@ -336,6 +336,16 @@ for _, id in Maps.order do
 		end
 	end
 	print(`{id}: {count} track parts`)
+	-- Pausing holds the race, then it carries on.
+	for _ = 1, 300 do
+		frame()
+	end
+	for _, key in { roblox.Enum.KeyCode.P, roblox.Enum.KeyCode.P } do
+		services.UserInputService.InputBegan:Fire({ KeyCode = key }, false)
+		for _ = 1, 30 do
+			frame()
+		end
+	end
 	-- The client keeps the ball to itself, so follow it through the camera: it sits 18 behind and 8 above.
 	local track = Track.new(Maps[id])
 	local hint, finished, frames = nil, false, 0

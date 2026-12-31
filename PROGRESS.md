@@ -4,7 +4,7 @@
 |---|---|---|
 | 0-2 | Setup, driving, drift | DONE-UNVERIFIED (driving played; latest effects not) |
 | 3 | Track system + Sprinkle Dunes | DONE-UNVERIFIED |
-| 4 | Race flow and menus | partial: menu, countdown, positions, rescue, results. No settings/pause |
+| 4 | Race flow and menus | DONE-UNVERIFIED (menu, countdown, positions, rescue, results, pause, reduce motion; no volume until there is audio) |
 | 5 | Items | DONE-UNVERIFIED |
 | 6 | Bots | DONE-UNVERIFIED (retuned after "too easy, bunched") |
 | 7 | Coins and shop | not started |

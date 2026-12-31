@@ -68,6 +68,8 @@ local mine = Items.record()
 local spin, spinTime = 0, 1 -- the player's spin-out: time left and full length
 local itemHeld = false -- so one press uses one item
 local standing = 1 -- the player's place
+local paused = false
+local stored = Vector3.zero -- the ball's velocity while paused
 
 local balloon = Instance.new("Part")
 balloon.Shape = Enum.PartType.Ball
@@ -150,13 +152,34 @@ end
 
 local function startRace(map: string, difficulty: string)
 	mapId, difficultyId = map, difficulty
+	paused = false
 	setup()
 	ball.Anchored = true
 	phase, timer, gasSince, stumble, rescue, lost = "countdown", -3.5, nil, 0, 0, 0
 	hud.show("race")
 end
 
+local function togglePause()
+	if phase ~= "race" and phase ~= "countdown" then
+		return
+	end
+	paused = not paused
+	if paused then
+		stored = ball.AssemblyLinearVelocity
+		ball.Anchored = true
+		hud.show("paused")
+	else
+		-- The countdown and the rescue balloon keep the ball anchored.
+		ball.Anchored = phase == "countdown" or rescue > 0
+		if not ball.Anchored then
+			ball.AssemblyLinearVelocity = stored
+		end
+		hud.show("race")
+	end
+end
+
 local function openMenu()
+	paused = false
 	phase = "menu"
 	ball.Anchored = true
 	hud.show("menu")
@@ -167,9 +190,16 @@ hud.onAgain = function()
 	startRace(mapId, difficultyId)
 end
 hud.onMenu = openMenu
+hud.onPause = togglePause
 UserInputService.InputBegan:Connect(function(input, handled)
-	if not handled and (input.KeyCode == Enum.KeyCode.M or input.KeyCode == Enum.KeyCode.ButtonSelect) then
+	if handled then
+		return
+	end
+	-- Esc and Start belong to Roblox's own menu.
+	if input.KeyCode == Enum.KeyCode.M or input.KeyCode == Enum.KeyCode.ButtonSelect then
 		openMenu()
+	elseif input.KeyCode == Enum.KeyCode.P or input.KeyCode == Enum.KeyCode.DPadUp then
+		togglePause()
 	end
 end)
 
@@ -438,7 +468,7 @@ local function runItems(pressed: boolean, dt: number)
 end
 
 RunService.PreSimulation:Connect(function(dt: number)
-	if phase == "menu" then
+	if phase == "menu" or paused then
 		return
 	end
 	local input = Input.read()
@@ -491,7 +521,8 @@ end)
 local camera = workspace.CurrentCamera
 
 RunService:BindToRenderStep("KartView", Enum.RenderPriority.Camera.Value, function(dt: number)
-	if not world then
+	-- While paused everything on screen holds still.
+	if not world or paused then
 		return
 	end
 	local heading = CFrame.Angles(0, yaw, 0).LookVector
@@ -539,16 +570,17 @@ RunService:BindToRenderStep("KartView", Enum.RenderPriority.Camera.Value, functi
 		cameraYaw += difference * (1 - math.exp(-8 * dt))
 		local behind = CFrame.Angles(0, cameraYaw, 0).LookVector * -18
 		shake = math.max(0, shake - dt)
-		local jolt = Vector3.new(roll() - 0.5, roll() - 0.5, roll() - 0.5) * shake * 3
+		local jolt = Vector3.new(roll() - 0.5, roll() - 0.5, roll() - 0.5)
+			* (if hud.calm then 0 else shake * 3)
 		camera.CFrame = CFrame.lookAt(
 			ball.Position + behind + Vector3.yAxis * 8 + jolt,
 			ball.Position + Vector3.yAxis * 2
 		)
 	end
 	-- The view widens a little with speed and a lot on a boost.
-	local rush = if phase == "race" and boost.strength > 0 then boost.strength else 0
+	local rush = if phase == "race" and boost.strength > 0 and not hud.calm then boost.strength else 0
 	local fov = 70
-	if phase == "race" then
+	if phase == "race" and not hud.calm then
 		fov += 8 * math.clamp(forwardSpeed / Config.kart.topSpeed, 0, 1)
 	end
 	if rush > 0 then

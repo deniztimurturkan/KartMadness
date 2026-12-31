@@ -15,7 +15,7 @@ Difficulties: Chill / Zippy / Zoomy.
 | Steer | A, D, arrows | left stick | arrows |
 | Drift | Shift, Space | A, R1 | drift button |
 | Item | E, Ctrl | X, B | item slot |
-| Rescue / pause | R / Esc | Y / Start | buttons |
+| Rescue / pause | R / P | Y / D-pad up | buttons |
 
 ## Drift tiers (held -> boost)
 mint 0.6 s -> 0.8 s +30% / yellow 1.3 s -> 1.3 s +38% / pink 2.2 s -> 1.9 s +45%
