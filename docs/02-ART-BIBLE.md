@@ -26,3 +26,7 @@
   glass panels, emoji icons, black outlines.
 - Lighting: Dunes golden hour; Jungle soft minty morning; Reef pale dawn, teal tunnel.
 - Audio: bouncy non-vocal (marimba, ukulele, glockenspiel); soft boing/pop/ting.
+
+## Menu colors (front end only, asked for by the owner)
+Slanted red, black and white slabs: flash (228,0,43), night (18,12,18), paper (247,242,232).
+Original words and shapes only; no art or logos from any other game. The race world stays pastel.

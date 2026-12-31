@@ -2,12 +2,14 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local DataStoreService = game:GetService("DataStoreService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Maps = require(Shared:WaitForChild("Maps"))
 local Bot = require(Shared:WaitForChild("Bot"))
 local Session = require(Shared:WaitForChild("Session"))
+local Profile = require(Shared:WaitForChild("Profile"))
 local lib = {
 	Track = require(Shared:WaitForChild("Track")),
 	Race = require(Shared:WaitForChild("Race")),
@@ -40,7 +42,65 @@ local raceRequest = remote("RaceRequest") -- client: start, pause, quit, rescue,
 local kartState = remote("KartState") -- client: where its own kart is
 local raceState = remote("RaceState") -- server: snapshot of the race
 local raceEvent = remote("RaceEvent") -- server: go, boost, spin, bump, hop, finish
+local profileRequest = remote("ProfileRequest") -- client: get, buy, select
+local profileState = remote("ProfileState") -- server: coins, karts, best times
 remotes.Parent = ReplicatedStorage
+
+-- Saving works once the game is published (or Studio has API access turned on). Without it,
+-- progress lasts until the server closes.
+local opened, store = pcall(function()
+	return DataStoreService:GetDataStore("KartProfiles1")
+end)
+local profiles = {} -- [player] = { data, canSave }
+
+local function entryFor(player)
+	if not profiles[player] then
+		local ok, data = false, nil
+		if opened then
+			ok, data = pcall(function()
+				return store:GetAsync(tostring(player.UserId))
+			end)
+		end
+		-- Another call may have finished while this one waited.
+		-- If loading failed, never save: that would overwrite the real profile with an empty one.
+		profiles[player] = profiles[player]
+			or { data = Profile.load(Config, if ok then data else nil), canSave = ok }
+	end
+	return profiles[player]
+end
+
+local function save(player)
+	local entry = profiles[player]
+	if entry and entry.canSave then
+		local ok, message = pcall(function()
+			store:SetAsync(tostring(player.UserId), entry.data)
+		end)
+		if not ok then
+			warn("Could not save " .. player.Name .. ": " .. tostring(message))
+		end
+	end
+end
+
+local function tell(player)
+	local entry = entryFor(player)
+	profileState:FireClient(player, entry.data, entry.canSave)
+end
+
+profileRequest.OnServerEvent:Connect(function(player, action, id)
+	local entry = entryFor(player)
+	local changed = (action == "buy" and Profile.buy(entry.data, Config, id))
+		or (action == "select" and Profile.select(entry.data, id))
+	tell(player)
+	if changed then
+		save(player)
+	end
+end)
+
+game:BindToClose(function()
+	for player in profiles do
+		save(player)
+	end
+end)
 
 local random = Random.new()
 local function roll(): number
@@ -67,6 +127,8 @@ raceRequest.OnServerEvent:Connect(function(player, action, first, second, run)
 		races[player] = {
 			session = Session.new(lib, Config, Maps[first], Bot.difficulties[second], roll),
 			run = run,
+			map = first,
+			difficulty = second,
 			paused = false,
 			unsent = 0,
 		}
@@ -91,6 +153,8 @@ kartState.OnServerEvent:Connect(function(player, x, y, z, yaw, vx, vz)
 end)
 
 Players.PlayerRemoving:Connect(function(player)
+	save(player)
+	profiles[player] = nil
 	races[player], lastStart[player] = nil, nil
 end)
 
@@ -100,6 +164,21 @@ RunService.Heartbeat:Connect(function(dt: number)
 			continue
 		end
 		for _, event in Session.step(entry.session, dt) do
+			if event.kind == "finish" then
+				-- Only the server pays out, from its own record of the race.
+				local data = entryFor(player).data
+				event.reward = Profile.finish(
+					data,
+					Config,
+					entry.map,
+					entry.difficulty,
+					event.place,
+					event.time,
+					event.picked
+				)
+				tell(player)
+				task.spawn(save, player)
+			end
 			raceEvent:FireClient(player, entry.run, event)
 		end
 		entry.unsent += dt

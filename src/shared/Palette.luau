@@ -1,4 +1,8 @@
 return {
+	-- Menu colors only: the punchy red-and-black front end.
+	flash = Color3.fromRGB(228, 0, 43),
+	night = Color3.fromRGB(18, 12, 18),
+	paper = Color3.fromRGB(247, 242, 232),
 	cream = Color3.fromHex("#FFF6E9"),
 	butter = Color3.fromHex("#FFE9A0"),
 	peach = Color3.fromHex("#FFC9B0"),

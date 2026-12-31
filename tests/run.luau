@@ -354,6 +354,47 @@ test("rescue puts the kart back on the road and out of play", function()
 	assert(math.abs(side) < 1 and race.me.away > 0)
 end)
 
+local Profile = require("../src/shared/Profile")
+
+test("finishing pays by place and difficulty, with one-time bonuses", function()
+	local profile = Profile.new()
+	local first = Profile.finish(profile, Config, "dunes", "zoomy", 1, 120, 10)
+	assert(first.finish == 156 and first.picked == 50 and first.clear == 250 and first.best == 0)
+	assert(profile.coins == 456 and first.total == 456)
+	local again = Profile.finish(profile, Config, "dunes", "chill", 8, 110, 0)
+	assert(again.finish == 12 and again.clear == 0 and again.best == 25 and profile.best.dunes == 110)
+end)
+test("karts cost coins and must be owned to drive", function()
+	local profile = Profile.new()
+	assert(not Profile.buy(profile, Config, "cloud"))
+	assert(not Profile.select(profile, "cloud"))
+	profile.coins = 600
+	assert(Profile.buy(profile, Config, "cloud") and profile.coins == 100 and profile.kart == "cloud")
+	assert(not Profile.buy(profile, Config, "cloud"))
+	assert(not Profile.buy(profile, Config, "nonsense"))
+end)
+test("a damaged save loads as something sensible", function()
+	local profile = Profile.load(Config, { coins = -5, kart = "star", owned = { cloud = true, fake = true } })
+	assert(
+		profile.coins == 0 and profile.kart == "biscuit" and profile.owned.cloud and not profile.owned.fake
+	)
+	assert(Profile.load(Config, "junk").coins == 0)
+end)
+test("the best kart is only about 15% faster than the starter", function()
+	local starter, best = Profile.tune(Config, "biscuit"), Profile.tune(Config, "star")
+	assert(starter.topSpeed == kart.topSpeed)
+	assert(best.topSpeed > starter.topSpeed and best.topSpeed <= starter.topSpeed * 1.15)
+end)
+test("track coins are picked up once a lap", function()
+	local race = session()
+	run(race, 4)
+	local coin = race.coins[1]
+	race.me.x, race.me.z, race.me.y = coin.x, coin.z, coin.y + 2
+	run(race, DT)
+	run(race, DT)
+	assert(race.picked == 1)
+end)
+
 test("cutting the track gives no lap", function()
 	local racer = Race.new(800)
 	for _, s in { 790, 10, 790, 10, 450, 5 } do

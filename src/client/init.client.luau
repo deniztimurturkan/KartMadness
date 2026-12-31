@@ -14,6 +14,7 @@ local Maps = require(Shared:WaitForChild("Maps"))
 local Track = require(Shared:WaitForChild("Track"))
 local Race = require(Shared:WaitForChild("Race"))
 local Session = require(Shared:WaitForChild("Session"))
+local Profile = require(Shared:WaitForChild("Profile"))
 local Bot = require(Shared:WaitForChild("Bot"))
 local Items = require(Shared:WaitForChild("Items"))
 local Palette = require(Shared:WaitForChild("Palette"))
@@ -23,12 +24,16 @@ local KartModel = require(script:WaitForChild("KartModel"))
 local Hud = require(script:WaitForChild("Hud"))
 local MapBuilder = require(script:WaitForChild("MapBuilder"))
 local ItemView = require(script:WaitForChild("ItemView"))
+local Audio = require(script:WaitForChild("Audio"))
+local Menu = require(script:WaitForChild("Menu"))
 
 local remotes = ReplicatedStorage:WaitForChild("Remotes")
 local raceRequest = remotes:WaitForChild("RaceRequest")
 local kartState = remotes:WaitForChild("KartState")
 local raceState = remotes:WaitForChild("RaceState")
 local raceEvent = remotes:WaitForChild("RaceEvent")
+local profileRequest = remotes:WaitForChild("ProfileRequest")
+local profileState = remotes:WaitForChild("ProfileState")
 
 local RADIUS = Config.kart.ballRadius
 local WHEELS = {
@@ -48,8 +53,23 @@ ball.Anchored = true
 ball.CustomPhysicalProperties = PhysicalProperties.new(1, 0, 0, 100, 100)
 ball.Parent = workspace
 
-local kart = KartModel.new()
-local hud = Hud.new(Maps, Bot.difficulties)
+local settings = { sound = 1, music = 0.7, calm = false, low = false, fps = false }
+local audio = Audio.new(Config, settings)
+local hud = Hud.new(settings)
+local menu = Menu.new(Config, Maps, Bot.difficulties, audio, settings)
+
+local kartId = "biscuit"
+local tuned, driftBonus = Profile.tune(Config, kartId)
+local function playerKart()
+	local spec = Profile.find(Config, kartId)
+	return KartModel.new({
+		body = Palette[spec.color],
+		critter = Palette.cream,
+		tuft = "ears",
+		kart = kartId,
+	})
+end
+local kart = playerKart()
 local random = Random.new()
 local function roll(): number
 	return random:NextNumber()
@@ -62,6 +82,26 @@ rayParams.FilterDescendantsInstances = { ball, kart.model }
 local world = nil
 local mapId, difficultyId = Maps.order[1], "zippy"
 local bots = {}
+
+-- The fast setting drops the costly effects.
+local function applyGraphics()
+	Lighting.GlobalShadows = not settings.low
+	local bloom = Lighting:FindFirstChild("KartBloom")
+	if bloom then
+		bloom.Enabled = not settings.low
+	end
+	local models = { kart.model }
+	for _, rival in bots do
+		table.insert(models, rival.kart.model)
+	end
+	for _, model in models do
+		local line = model:FindFirstChildOfClass("Highlight")
+		if line then
+			line.Enabled = not settings.low
+		end
+	end
+end
+
 local phase = "menu" -- menu, countdown, race, results
 local timer = 0 -- negative during the countdown
 local run = 0 -- counts races, so late messages from an old one are ignored
@@ -70,6 +110,8 @@ local unsent = 0 -- time since our position was last sent
 
 local yaw, cameraYaw, forwardSpeed, turn, slide, hop = 0, 0, 0, 0, 0, 0
 local visualNormal = Vector3.yAxis
+local lastTerrain: string? = nil
+local lastBanner = ""
 local terrain: string? = nil
 local boost, drift = Boost.new(), Drift.new()
 local index: number? = nil
@@ -118,6 +160,8 @@ local function setup()
 
 	local colors = { Palette.bubblegum }
 	local profile = 0
+	-- Harder rivals turn up in fancier karts.
+	local garage = if difficultyId == "chill" then 1 elseif difficultyId == "zippy" then 4 else #Config.karts
 	for slot = 1, #Bot.roster + 1 do
 		local x, y, z, heading = Session.grid(Track, world.track, slot)
 		if slot == Session.playerSlot then
@@ -131,6 +175,7 @@ local function setup()
 				body = color,
 				critter = color:Lerp(Palette.cream, 0.35),
 				tuft = TUFTS[profile],
+				kart = Config.karts[(profile - 1) % garage + 1].id,
 			})
 			model.model:PivotTo(CFrame.new(x, y + RADIUS, z) * CFrame.Angles(0, heading, 0))
 			table.insert(bots, {
@@ -162,7 +207,10 @@ local function setup()
 		bananas = {},
 		balls = {},
 		shields = {},
+		coins = Session.coinSpots(Track, world.track, Config),
+		gone = {},
 	}
+	applyGraphics()
 end
 
 local function startRace(map: string, difficulty: string)
@@ -171,7 +219,8 @@ local function startRace(map: string, difficulty: string)
 	setup()
 	ball.Anchored = true
 	phase, timer, gasSince, stumble, rescue, lost = "countdown", -3.5, nil, 0, 0, 0
-	hud.show("race")
+	menu.show("none")
+	hud.show(true)
 	run += 1
 	raceRequest:FireServer("start", map, difficulty, run)
 end
@@ -185,14 +234,15 @@ local function togglePause()
 	if paused then
 		stored = ball.AssemblyLinearVelocity
 		ball.Anchored = true
-		hud.show("paused")
+		audio.engine(nil)
+		menu.show("paused")
 	else
 		-- The countdown and the rescue balloon keep the ball anchored.
 		ball.Anchored = phase == "countdown" or rescue > 0
 		if not ball.Anchored then
 			ball.AssemblyLinearVelocity = stored
 		end
-		hud.show("race")
+		menu.show("none")
 	end
 end
 
@@ -200,22 +250,48 @@ local function openMenu()
 	paused = false
 	phase = "menu"
 	ball.Anchored = true
-	hud.show("menu")
+	audio.engine(nil)
+	hud.show(false)
+	menu.show("home")
 	raceRequest:FireServer("quit")
 end
 
-hud.onStart = startRace
-hud.onAgain = function()
+menu.onStart = startRace
+menu.onAgain = function()
 	startRace(mapId, difficultyId)
 end
-hud.onMenu = openMenu
+menu.onMenu = openMenu
+menu.onResume = togglePause
+menu.onSettings = applyGraphics
+menu.onBuy = function(id: string)
+	profileRequest:FireServer("buy", id)
+end
+menu.onSelect = function(id: string)
+	profileRequest:FireServer("select", id)
+end
 hud.onPause = togglePause
+
+profileState.OnClientEvent:Connect(function(data, saves: boolean)
+	menu.profile(data, saves)
+	if data.kart ~= kartId then
+		kartId = data.kart
+		tuned, driftBonus = Profile.tune(Config, kartId)
+		local where = kart.model:GetPivot()
+		kart.model:Destroy()
+		kart = playerKart()
+		kart.model:PivotTo(where)
+		rayParams.FilterDescendantsInstances = { ball, kart.model }
+		applyGraphics()
+	end
+end)
 UserInputService.InputBegan:Connect(function(input, handled)
 	if handled then
 		return
 	end
 	-- Esc and Start belong to Roblox's own menu.
-	if input.KeyCode == Enum.KeyCode.M or input.KeyCode == Enum.KeyCode.ButtonSelect then
+	if phase == "menu" then
+		return
+	elseif input.KeyCode == Enum.KeyCode.M or input.KeyCode == Enum.KeyCode.ButtonSelect then
 		openMenu()
 	elseif input.KeyCode == Enum.KeyCode.P or input.KeyCode == Enum.KeyCode.DPadUp then
 		togglePause()
@@ -223,6 +299,7 @@ UserInputService.InputBegan:Connect(function(input, handled)
 end)
 
 local function go()
+	audio.play("blip", 2, 1)
 	phase = "race"
 	ball.Anchored = false
 	-- Gas pressed in the last half second launches; far too early stumbles.
@@ -241,6 +318,7 @@ local function startRescue()
 	rescue, lost = 2.5, 0
 	local x, y, z, heading = Track.point(world.track, race.s, 0)
 	rescueAt = Vector3.new(x, y + RADIUS + 0.5, z)
+	audio.play("jump", 0.7)
 	ball.Anchored = true
 	placePlayer(rescueAt + Vector3.yAxis * 12, heading)
 	balloon.Parent = workspace
@@ -251,7 +329,11 @@ raceState.OnClientEvent:Connect(function(number: number, snapshot)
 	if number ~= run or phase == "menu" then
 		return
 	end
+	if snapshot.held and not (race and race.held) then
+		audio.play("blip", 1.4)
+	end
 	race, timer = snapshot, snapshot.timer
+	itemState.gone = snapshot.gone
 	for i, rival in bots do
 		rival.driver = snapshot.bots[i]
 	end
@@ -269,18 +351,25 @@ raceEvent.OnClientEvent:Connect(function(number: number, event)
 		Boost.apply(boost, event.duration, event.strength)
 	elseif event.kind == "spin" then
 		spin, spinTime, shake = event.time, event.time, 0.4
+		menu.boom(workspace.CurrentCamera.ViewportSize / 2)
 	elseif event.kind == "bump" then
 		if not ball.Anchored then
 			local thrown = Vector3.new(event.x, 0, event.z)
 			knock += thrown
 			ball.AssemblyLinearVelocity += thrown
 			hop, shake = 1, 0.35
+			audio.play("explosion", 1.6, 0.35)
 		end
 	elseif event.kind == "hop" then
 		bots[event.bot].hop = 1
+	elseif event.kind == "coin" then
+		audio.play("blip", 2, 0.7)
 	elseif event.kind == "finish" then
 		phase = "results"
-		hud.results(event.rows)
+		audio.play("explosion", 0.7, 0.6)
+		audio.engine(nil)
+		hud.show(false)
+		menu.results(event.rows, event.reward)
 	end
 end)
 
@@ -332,13 +421,15 @@ local function drivePlayer(input, dt: number)
 	local reward =
 		Drift.step(drift, Config.drift, input.drift, input.steer, forwardSpeed, grounded, dt, allowed)
 	if reward then
-		Boost.apply(boost, reward.duration, reward.strength)
+		Boost.apply(boost, reward.duration * driftBonus, reward.strength)
+		audio.play("jump", 1.5, 0.5)
 	end
 	if not wasDrifting and drift.direction ~= 0 then
 		hop = 1
+		audio.play("jump", 1.2, 0.4)
 	end
 
-	local target = Physics.yawRate(Config.kart, Config.drift, input.steer, forwardSpeed, drift.direction)
+	local target = Physics.yawRate(tuned, Config.drift, input.steer, forwardSpeed, drift.direction)
 	turn += (target - turn) * (1 - math.exp(-10 * dt))
 	yaw += turn * dt
 
@@ -359,10 +450,10 @@ local function drivePlayer(input, dt: number)
 			throttle = 0
 		end
 		if spin > 0 then
-			forwardSpeed = math.min(forwardSpeed, Config.kart.topSpeed * 0.35)
+			forwardSpeed = math.min(forwardSpeed, tuned.topSpeed * 0.35)
 			boost = Boost.new()
 		end
-		forwardSpeed = Physics.forward(Config.kart, surface, forwardSpeed, throttle, boost.strength, dt)
+		forwardSpeed = Physics.forward(tuned, surface, forwardSpeed, throttle, boost.strength, dt)
 		-- The small push along -normal keeps the ball on the ground over crests.
 		ball.AssemblyLinearVelocity = forward * forwardSpeed + right * lateral - normal * 2 + knock
 		knock *= math.exp(-Config.bump.decay * dt)
@@ -453,7 +544,12 @@ local camera = workspace.CurrentCamera
 
 RunService:BindToRenderStep("KartView", Enum.RenderPriority.Camera.Value, function(dt: number)
 	-- While paused everything on screen holds still.
-	if not world or paused then
+	if world == nil then
+		return
+	end
+	menu.step(dt)
+	audio.music(if phase == "menu" or phase == "results" then "menu" else mapId, dt)
+	if paused then
 		return
 	end
 	local heading = CFrame.Angles(0, yaw, 0).LookVector
@@ -507,23 +603,32 @@ RunService:BindToRenderStep("KartView", Enum.RenderPriority.Camera.Value, functi
 		local behind = CFrame.Angles(0, cameraYaw, 0).LookVector * -18
 		shake = math.max(0, shake - dt)
 		local jolt = Vector3.new(roll() - 0.5, roll() - 0.5, roll() - 0.5)
-			* (if hud.calm then 0 else shake * 3)
+			* (if settings.calm then 0 else shake * 3)
 		camera.CFrame = CFrame.lookAt(
 			ball.Position + behind + Vector3.yAxis * 8 + jolt,
 			ball.Position + Vector3.yAxis * 2
 		)
 	end
 	-- The view widens a little with speed and a lot on a boost.
-	local rush = if phase == "race" and boost.strength > 0 and not hud.calm then boost.strength else 0
+	local rush = if phase == "race" and boost.strength > 0 and not settings.calm then boost.strength else 0
 	local fov = 70
-	if phase == "race" and not hud.calm then
-		fov += 8 * math.clamp(forwardSpeed / Config.kart.topSpeed, 0, 1)
+	if phase == "race" and not settings.calm then
+		fov += 8 * math.clamp(forwardSpeed / tuned.topSpeed, 0, 1)
 	end
 	if rush > 0 then
 		fov += 12 + rush * 40
 	end
 	camera.FieldOfView += (fov - camera.FieldOfView) * (1 - math.exp(-(if rush > 0 then 12 else 4) * dt))
 	hud.rush(rush)
+
+	local driving = phase == "race" and rescue <= 0
+	audio.engine(if driving then math.abs(forwardSpeed) / tuned.topSpeed else nil)
+	if terrain ~= lastTerrain then
+		if terrain == "mud" then
+			audio.play("splash", 1, 0.5)
+		end
+		lastTerrain = terrain
+	end
 
 	local tint = Lighting:FindFirstChild("KartColor")
 	if tint then
@@ -536,6 +641,10 @@ RunService:BindToRenderStep("KartView", Enum.RenderPriority.Camera.Value, functi
 	local banner = ""
 	if phase == "countdown" then
 		banner = if timer < -3 then "Ready" else tostring(math.ceil(-timer))
+		if banner ~= lastBanner then
+			audio.play("blip", 1, 1)
+			lastBanner = banner
+		end
 	elseif phase == "race" then
 		local sample = world.track.samples[index or 1]
 		if timer < 0.8 then
@@ -554,8 +663,11 @@ RunService:BindToRenderStep("KartView", Enum.RenderPriority.Camera.Value, functi
 		speed = forwardSpeed,
 		tier = tier,
 		banner = banner,
+		coins = if race then race.picked else 0,
+		dt = dt,
 	})
 end)
 
 setup()
 openMenu()
+profileRequest:FireServer("get")

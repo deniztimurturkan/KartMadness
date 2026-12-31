@@ -16,6 +16,17 @@ end
 
 Session.playerSlot = PLAYER_SLOT
 
+-- Coins weave across the road, spread round the lap.
+function Session.coinSpots(Track, track, config)
+	local spots = {}
+	for i = 1, config.economy.coinsPerLap do
+		local fraction = (i - 0.5) / config.economy.coinsPerLap
+		local x, y, z = Track.point(track, fraction * track.length, math.sin(i * 1.9) * track.width * 0.3)
+		table.insert(spots, { x = x, y = y, z = z, taken = -1 }) -- taken: the lap it was collected on
+	end
+	return spots
+end
+
 function Session.new(lib, config, map, difficulty, random: () -> number)
 	local track = lib.Track.new(map)
 	local course = { blocks = {}, pads = {} }
@@ -35,6 +46,8 @@ function Session.new(lib, config, map, difficulty, random: () -> number)
 		bots = {},
 		items = lib.Items.new(lib.Track, track, map.boxes),
 		events = {},
+		coins = Session.coinSpots(lib.Track, track, config), -- they come back every lap
+		picked = 0, -- track coins collected
 	}
 	local profile = 0
 	for slot = 1, #lib.Bot.roster + 1 do
@@ -249,7 +262,19 @@ local function finish(session)
 	table.sort(rows, function(a, b)
 		return a.time < b.time
 	end)
-	table.insert(session.events, { kind = "finish", rows = rows })
+	local position = 1
+	for index, row in rows do
+		if row.name == "Pip (you)" then
+			position = index
+		end
+	end
+	table.insert(session.events, {
+		kind = "finish",
+		rows = rows,
+		place = position,
+		time = session.timer,
+		picked = session.picked,
+	})
 end
 
 local function race(session, dt: number)
@@ -302,6 +327,15 @@ local function race(session, dt: number)
 		end
 	end
 
+	local mine = list[1]
+	for _, coin in session.coins do
+		if coin.taken ~= me.racer.lap and lib.Items.touches(config.items, mine, coin, 1.5) then
+			coin.taken = me.racer.lap
+			session.picked += 1
+			table.insert(session.events, { kind = "coin" })
+		end
+	end
+
 	if session.phase == "race" and me.racer.finishTime then
 		finish(session)
 	end
@@ -345,7 +379,12 @@ function Session.snapshot(session)
 		taken = {},
 		bananas = {},
 		balls = {},
+		picked = session.picked,
+		gone = {}, -- coins already collected this lap
 	}
+	for i, coin in session.coins do
+		snapshot.gone[i] = coin.taken == me.racer.lap
+	end
 	for i, rival in session.bots do
 		local driver = rival.driver
 		local vx, vz = velocityOf(driver)

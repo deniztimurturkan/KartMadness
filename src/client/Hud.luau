@@ -1,7 +1,6 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
-local GuiService = game:GetService("GuiService")
 
 local Palette = require(ReplicatedStorage.Shared.Palette)
 local Input = require(script.Parent.Input)
@@ -19,7 +18,7 @@ local function round(object: GuiObject, scale: number)
 	corner.Parent = object
 
 	local stroke = Instance.new("UIStroke")
-	stroke.Color = Palette.plum
+	stroke.Color = Palette.flash
 	stroke.Thickness = 3
 	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	stroke.Parent = object
@@ -30,9 +29,9 @@ local function panel(parent: Instance, anchor: Vector2, position: UDim2, size: U
 	frame.AnchorPoint = anchor
 	frame.Position = position
 	frame.Size = size
-	frame.BackgroundColor3 = Palette.cream
+	frame.BackgroundColor3 = Palette.night
 	frame.Parent = parent
-	round(frame, 0.08)
+	round(frame, 0.02)
 	return frame
 end
 
@@ -41,8 +40,8 @@ local function label(parent: Instance, position: UDim2, size: UDim2, textSize: n
 	text.Position = position
 	text.Size = size
 	text.BackgroundTransparency = 1
-	text.TextColor3 = Palette.ink
-	text.Font = Enum.Font.FredokaOne
+	text.TextColor3 = Palette.paper
+	text.Font = Enum.Font.Oswald
 	text.TextSize = textSize
 	text.Text = ""
 	text.Parent = parent
@@ -93,9 +92,9 @@ local ITEMS = {
 	shield = { name = "Bubble Shield", color = Palette.aqua },
 }
 
--- maps: the Maps table. difficulties: Bot.difficulties.
-function Hud.new(maps, difficulties)
-	local hud = { onStart = nil, onAgain = nil, onMenu = nil, onPause = nil, calm = false }
+-- The display during a race. settings are shared with the menu.
+function Hud.new(settings)
+	local hud = { onPause = nil }
 
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "Hud"
@@ -119,6 +118,13 @@ function Hud.new(maps, difficulties)
 
 	local slot = panel(race, Vector2.new(0.5, 0), UDim2.new(0.5, 0, 0, 14), UDim2.fromOffset(170, 56))
 	local slotText = label(slot, UDim2.new(), UDim2.fromScale(1, 1), 20)
+
+	local counter = label(race, UDim2.new(1, -196, 0, 116), UDim2.fromOffset(180, 30), 24)
+	counter.TextColor3 = Palette.butter
+	counter.TextStrokeTransparency = 0
+	local rate = label(race, UDim2.new(0.5, -60, 1, -110), UDim2.fromOffset(120, 24), 18)
+	rate.TextStrokeTransparency = 0
+	local smooth = 60
 
 	local shapes = {}
 	for index, shape in TIER_SHAPES do
@@ -149,68 +155,6 @@ function Hud.new(maps, difficulties)
 	holdButton(touch, "ITEM", UDim2.new(1, -70, 1, -185), "item")
 	holdButton(touch, "RESCUE", UDim2.new(1, -54, 0, 150), "reset")
 
-	local chosenMap, chosenDifficulty = maps.order[1], "zippy"
-
-	-- Main menu
-	local menu = panel(gui, Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(520, 320))
-	label(menu, UDim2.fromOffset(0, 10), UDim2.new(1, 0, 0, 50), 40).Text = "Kart Madness"
-	local mapButtons, difficultyButtons = {}, {}
-	local function highlight()
-		for id, b in mapButtons do
-			b.BackgroundColor3 = if id == chosenMap then Palette.butter else Palette.blush
-		end
-		for id, b in difficultyButtons do
-			b.BackgroundColor3 = if id == chosenDifficulty then Palette.butter else Palette.lavender
-		end
-	end
-	for index, id in maps.order do
-		local b = button(
-			menu,
-			`{maps[id].name}\n{maps[id].vibe}`,
-			UDim2.fromOffset(20 + (index - 1) * 164, 76),
-			UDim2.fromOffset(152, 90)
-		)
-		b.TextSize = 16
-		mapButtons[id] = b
-		b.Activated:Connect(function()
-			chosenMap = id
-			highlight()
-		end)
-	end
-	for index, id in { "chill", "zippy", "zoomy" } do
-		local b = button(
-			menu,
-			difficulties[id].name,
-			UDim2.fromOffset(20 + (index - 1) * 164, 184),
-			UDim2.fromOffset(152, 44)
-		)
-		difficultyButtons[id] = b
-		b.Activated:Connect(function()
-			chosenDifficulty = id
-			highlight()
-		end)
-	end
-	local start = button(menu, "START RACE", UDim2.fromOffset(160, 250), UDim2.fromOffset(200, 52))
-	start.BackgroundColor3 = Palette.mint
-	start.TextSize = 24
-	start.Activated:Connect(function()
-		hud.onStart(chosenMap, chosenDifficulty)
-	end)
-	highlight()
-
-	-- Results
-	local results = panel(gui, Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(380, 400))
-	label(results, UDim2.fromOffset(0, 8), UDim2.new(1, 0, 0, 40), 30).Text = "Results"
-	local list = label(results, UDim2.fromOffset(20, 56), UDim2.new(1, -40, 0, 260), 22)
-	local again = button(results, "Race again", UDim2.fromOffset(20, 336), UDim2.fromOffset(165, 48))
-	local back = button(results, "Menu (M)", UDim2.fromOffset(195, 336), UDim2.fromOffset(165, 48))
-	again.Activated:Connect(function()
-		hud.onAgain()
-	end)
-	back.Activated:Connect(function()
-		hud.onMenu()
-	end)
-
 	-- Speed lines round the edge of the screen while boosting.
 	local streaks, flicker = {}, Random.new()
 	for index = 1, 22 do
@@ -223,48 +167,10 @@ function Hud.new(maps, difficulties)
 		streaks[index] = line
 	end
 
-	-- Pause and settings
-	local paused = panel(gui, Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5), UDim2.fromOffset(300, 300))
-	label(paused, UDim2.fromOffset(0, 8), UDim2.new(1, 0, 0, 40), 30).Text = "Paused"
-	local function option(text: string, row: number): TextButton
-		return button(paused, text, UDim2.fromOffset(30, 58 + row * 58), UDim2.fromOffset(240, 46))
-	end
-	local resume = option("Resume (P)", 0)
-	resume.BackgroundColor3 = Palette.mint
-	resume.Activated:Connect(function()
-		hud.onPause()
-	end)
-	option("Restart race", 1).Activated:Connect(function()
-		hud.onAgain()
-	end)
-	local calm = option("Reduce motion: off", 2)
-	calm.Activated:Connect(function()
-		hud.calm = not hud.calm
-		calm.Text = `Reduce motion: {if hud.calm then "on" else "off"}`
-	end)
-	option("Quit to menu (M)", 3).Activated:Connect(function()
-		hud.onMenu()
-	end)
-
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
-	local function focus(object: GuiObject?)
-		GuiService.SelectedObject = if UserInputService.GamepadEnabled then object else nil
-	end
-
-	-- screen: "menu", "race", "paused" or "results"
-	function hud.show(screen: string)
-		menu.Visible = screen == "menu"
-		race.Visible = screen == "race" or screen == "paused"
-		paused.Visible = screen == "paused"
-		results.Visible = screen == "results"
-		focus(
-			if screen == "menu"
-				then start
-				elseif screen == "results" then again
-				elseif screen == "paused" then resume
-				else nil
-		)
+	function hud.show(visible: boolean)
+		race.Visible = visible
 	end
 
 	-- Minimap dots
@@ -326,6 +232,9 @@ function Hud.new(maps, difficulties)
 		statsText.Text =
 			`Lap {state.lap}/{state.laps}\n{clock(state.time)}\nSpeed {math.round(math.abs(state.speed))}`
 		banner.Text = state.banner
+		counter.Text = `{state.coins} coins`
+		smooth += (1 / math.max(state.dt, 1e-3) - smooth) * 0.05
+		rate.Text = if settings.fps then `{math.round(smooth)} FPS` else ""
 		local item = state.item and ITEMS[state.item]
 		if state.rolling then
 			-- Flick through the names before settling.
@@ -338,16 +247,6 @@ function Hud.new(maps, difficulties)
 			frame.BackgroundColor3 = if index <= state.tier then TIER_COLORS[index] else Palette.cream
 		end
 		touch.Visible = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-	end
-
-	-- rows: { { name, time } } in finishing order
-	function hud.results(rows)
-		local lines = {}
-		for place, row in rows do
-			table.insert(lines, `{place}{ORDINAL[place] or "th"}   {row.name}   {clock(row.time)}`)
-		end
-		list.Text = table.concat(lines, "\n")
-		hud.show("results")
 	end
 
 	return hud

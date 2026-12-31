@@ -27,7 +27,7 @@ function ItemView.new()
 	model.Name = "Items"
 	model.Parent = workspace
 
-	local boxes, shields, live = {}, {}, {}
+	local boxes, shields, live, coins = {}, {}, {}, {}
 	local time = 0
 	local view = {}
 
@@ -60,6 +60,18 @@ function ItemView.new()
 			cube.CFrame = CFrame.new(box.x, box.y + 4 + math.sin(time * 2.5 + index) * 1.4, box.z)
 				* CFrame.Angles(0, time * 2.2 + index, 0)
 				* CFrame.Angles(time * 1.7 + index, 0, 0)
+		end
+
+		for index, spot in state.coins do
+			local coin = coins[index]
+			if not coin then
+				coin = part(model, Vector3.new(0.6, 3.2, 3.2), Palette.butter, Enum.PartType.Cylinder)
+				coin.Material = Enum.Material.Neon
+				coins[index] = coin
+			end
+			coin.Transparency = if state.gone[index] then 1 else 0
+			coin.CFrame = CFrame.new(spot.x, spot.y + 2.6 + math.sin(time * 3 + index) * 0.5, spot.z)
+				* CFrame.Angles(0, time * 3 + index, 0)
 		end
 
 		local seen = {}

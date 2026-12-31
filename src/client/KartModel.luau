@@ -61,7 +61,7 @@ local ACROSS = CFrame.Angles(0, math.pi / 2, 0)
 
 -- body: kart color. critter: the driver's color. tuft: what sits on the driver's head.
 -- Every piece is its own named model.
-function KartModel.new(style: { body: Color3, critter: Color3, tuft: string }?)
+function KartModel.new(style: { body: Color3, critter: Color3, tuft: string, kart: string? }?)
 	local look = style or { body = Palette.apricot, critter = Palette.cream, tuft = "ears" }
 	local model = Instance.new("Model")
 	model.Name = "Kart"
@@ -116,6 +116,63 @@ function KartModel.new(style: { body: Color3, critter: Color3, tuft: string }?)
 	end
 	for _, chip in { Vector3.new(-1.2, 0.05, -2), Vector3.new(1.3, 0.05, -2.4), Vector3.new(0.2, 0.05, -1.8) } do
 		ball(0.6, chip, Palette.cocoa)
+	end
+
+	-- What makes each kart itself.
+	local shape = look.kart
+	if shape == "cloud" then
+		for _, puff in
+			{
+				Vector3.new(-2, 0.1, -2.2),
+				Vector3.new(2, 0.1, -2.2),
+				Vector3.new(-2.1, 0.2, 2.4),
+				Vector3.new(2.1, 0.2, 2.4),
+				Vector3.new(0, 0, -3),
+			}
+		do
+			ball(1.7, puff, Palette.cream)
+		end
+	elseif shape == "jelly" then
+		add(Vector3.new(4.6, 1.9, 1.9), CFrame.new(0, -0.3, -1.6), look.body, Enum.PartType.Cylinder)
+		for _, side in { -1, 1 } do
+			ball(1.9, Vector3.new(side * 2.2, -0.3, -1.6), look.body)
+			ball(0.5, Vector3.new(side * 1.4, 0.7, -2), Palette.cream) -- shine
+		end
+	elseif shape == "waffle" then
+		for i = -1, 1 do
+			add(Vector3.new(0.3, 0.35, 5.6), CFrame.new(i * 1.2, 0.05, 0), Palette.apricot)
+			add(Vector3.new(3.9, 0.35, 0.3), CFrame.new(0, 0.06, i * 1.6 - 0.4), Palette.apricot)
+		end
+		add(Vector3.new(1.2, 0.8, 1.2), CFrame.new(0, 0.5, -2), Palette.butter)
+	elseif shape == "cupcake" then
+		for level, size in { 2.6, 2, 1.3 } do
+			ball(
+				size,
+				Vector3.new(0, level * 0.75, 2.9),
+				if level == 2 then Palette.cream else Palette.bubblegum
+			)
+		end
+		ball(0.7, Vector3.new(0, 3, 2.9), Palette.flash)
+		for i = -2, 2 do
+			add(Vector3.new(0.35, 1, 5.6), CFrame.new(i * 0.95, -0.65, 0), Palette.cocoa)
+		end
+	elseif shape == "star" then
+		for turn = 0, 1 do
+			local gem = add(
+				Vector3.new(2, 2, 0.4),
+				CFrame.new(0, 2, 3.1) * CFrame.Angles(0, 0, turn * math.pi / 4),
+				Palette.butter
+			)
+			gem.Material = Enum.Material.Neon
+		end
+		for _, side in { -1, 1 } do
+			add(Vector3.new(0.4, 1.8, 0.8), CFrame.new(side * 1.6, 0.6, 3), Palette.lavender)
+			add(
+				Vector3.new(0.3, 0.6, 3.4),
+				CFrame.new(side * 3, 0.5, 1.4) * CFrame.Angles(0, side * 0.15, 0),
+				Palette.butter
+			)
+		end
 	end
 
 	parent = group("FrontBumper")

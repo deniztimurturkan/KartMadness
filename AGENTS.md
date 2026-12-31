@@ -6,12 +6,12 @@ Source of truth for design: `Kart-Madness-Design-Plan.pdf`; `docs/` is its worki
 ## Where things live
 | Folder | In Studio | Runs on | Holds |
 |---|---|---|---|
-| `src/server` | ServerScriptService.Server | server | races: bots, laps, items, results; later currency and saving |
+| `src/server` | ServerScriptService.Server | server | races: bots, laps, items, results, coins, shop and saving |
 | `src/client` | StarterPlayer.StarterPlayerScripts.Client | player | input, own kart's driving, camera, HUD, track and kart visuals |
 | `src/shared` | ReplicatedStorage.Shared | both | rules as plain Luau, map layouts, tuning numbers, palette |
 | `tests` | not in the game | Lune | rule tests (`run.luau`), stand-in races (`smoke.luau`) |
 
-Nothing is in StarterGui: the HUD is built by `src/client/Hud.luau`. The mapping is `default.project.json`.
+Nothing is in StarterGui: screens are built by `src/client/Menu.luau` and `Hud.luau`. The mapping is `default.project.json`.
 
 | Shared module | Job | Client module | Job |
 |---|---|---|---|
@@ -19,7 +19,8 @@ Nothing is in StarterGui: the HUD is built by `src/client/Hud.luau`. The mapping
 | Bot, Race, Items | bot drivers, laps, items | Input, Hud | controls, screen |
 | Track, Maps | road geometry, layouts | MapBuilder, Scenery | the 3D tracks |
 | Physics, Drift, Boost | driving rules | KartModel, ItemView | karts, item visuals |
-| Config, Palette | tuning, colors | | |
+| Profile | coins, karts, saves, payouts | Menu, Theme | screens, exploding buttons |
+| Config, Palette | tuning, colors, sound ids | Audio | effects, engine, music |
 
 ## RemoteEvents
 The server creates them in `ReplicatedStorage.Remotes`. Add any new one to this table.
@@ -29,7 +30,11 @@ The server creates them in `ReplicatedStorage.Remotes`. Add any new one to this 
 | RaceRequest | client to server | `start` map, difficulty, run / `pause` bool / `quit` / `rescue` / `item` |
 | KartState | client to server | x, y, z, yaw, velocity x, velocity z (30 a second) |
 | RaceState | server to client | run, snapshot (20 a second) |
-| RaceEvent | server to client | run, event: go, boost, spin, bump, hop, finish |
+| RaceEvent | server to client | run, event: go, boost, spin, bump, hop, coin, finish (with reward) |
+| ProfileRequest | client to server | `get` / `buy` kart id / `select` kart id |
+| ProfileState | server to client | profile, whether it is being saved |
+
+Saves are in the DataStore `KartProfiles1`, keyed by UserId.
 
 The server checks everything a client sends. It never takes a lap, item, hit, time or coin from a client.
 

@@ -25,6 +25,10 @@ local EVENTS = {
 	Changed = true,
 	OnServerEvent = true,
 	OnClientEvent = true,
+	MouseEnter = true,
+	MouseLeave = true,
+	SelectionGained = true,
+	SelectionLost = true,
 }
 local wrap
 
@@ -58,6 +62,8 @@ function wrap(real, className)
 	local values, children, events, attributes = {}, {}, {}, {}
 	local self = {}
 	local methods = {
+		Play = function() end,
+		Stop = function() end,
 		SetAttribute = function(_, name, value)
 			attributes[name] = value
 		end,
@@ -126,7 +132,9 @@ function wrap(real, className)
 			elseif key == "ClassName" then
 				return className
 			end
-			if key == "Position" and className == "Part" then
+			if key == "ViewportSize" then
+				return roblox.Vector2.new(1920, 1080)
+			elseif key == "Position" and className == "Part" then
 				return (real :: any).CFrame.Position
 			elseif key == "AssemblyLinearVelocity" then
 				return values.velocity or roblox.Vector3.zero
@@ -165,6 +173,7 @@ end
 local keys = {}
 local preSimulation, renderStep = signal(), nil
 local players = new("Folder")
+local saved = { coins = 1000 } -- the stand-in data store, with coins from "before"
 local heartbeat = signal()
 local playerGui = nil
 local services = {
@@ -179,6 +188,9 @@ local services = {
 		InputBegan = signal(),
 		PreferredInput = roblox.Enum.UserInputType.Keyboard,
 		GamepadEnabled = false,
+		GetMouseLocation = function()
+			return roblox.Vector2.new(400, 300)
+		end,
 		GetFocusedTextBox = function()
 			return nil
 		end,
@@ -195,7 +207,12 @@ local services = {
 	Lighting = new("Lighting"),
 	Players = {
 		PlayerRemoving = signal(),
+		GetPlayers = function()
+			return {}
+		end,
 		LocalPlayer = {
+			UserId = 7,
+			Name = "tester",
 			WaitForChild = function()
 				playerGui = players
 				return players
@@ -203,6 +220,19 @@ local services = {
 		},
 	},
 	GuiService = {},
+	SoundService = new("Folder"),
+	DataStoreService = {
+		GetDataStore = function()
+			return {
+				GetAsync = function()
+					return saved
+				end,
+				SetAsync = function(_, _, data)
+					saved = copy(data)
+				end,
+			}
+		end,
+	},
 }
 
 local modules = {}
@@ -276,6 +306,7 @@ local enum = setmetatable({
 
 environment = {
 	game = {
+		BindToClose = function() end,
 		GetService = function(_, name)
 			return assert(services[name], name)
 		end,
@@ -312,6 +343,13 @@ environment = {
 	NumberSequence = roblox.NumberSequence,
 	ColorSequence = roblox.ColorSequence,
 	Enum = enum,
+	Font = roblox.Font,
+	task = {
+		spawn = function(f, ...)
+			f(...)
+		end,
+	},
+	warn = print,
 	PhysicalProperties = roblox.PhysicalProperties,
 	RaycastParams = {
 		new = function()
@@ -369,12 +407,26 @@ local function find(object, predicate)
 	return nil
 end
 
-local function press(text: string)
+-- Buttons are found by name, in the screen that is showing when there are several.
+local function visible(object): boolean
+	local at = object
+	while at and at.ClassName ~= "ScreenGui" do
+		if at.ClassName ~= "TextButton" and at.Visible == false then
+			return false
+		end
+		at = at.Parent
+	end
+	return true
+end
+
+local function press(name: string)
 	local found = find(playerGui, function(child)
-		return child.ClassName == "TextButton" and string.sub(child.Text, 1, #text) == text
+		return child.ClassName == "TextButton" and child.Name == name and visible(child)
 	end)
-	assert(found, "no button " .. text)
+	assert(found, "no button on screen named " .. name)
+	found.MouseEnter:Fire()
 	found.Activated:Fire()
+	found.MouseLeave:Fire()
 end
 
 local DT = 1 / 60
@@ -392,8 +444,9 @@ for _ = 1, 30 do
 end
 
 for _, id in Maps.order do
-	press(Maps[id].name)
-	press("START RACE")
+	press("race")
+	press("map_" .. id)
+	press("start")
 	local count = 0
 	for _, part in balls do
 		local model = part.Parent
@@ -441,7 +494,37 @@ for _, id in Maps.order do
 	end)
 	print(`{id}: race finished after {math.round(frames / 60)} s of game time\n{results.Text}`)
 	results.Text = ""
-	press("Menu")
+	press("menu")
 end
+
+-- The other screens, and a purchase with the coins just earned.
+press("settings")
+for _, key in { "sound", "music", "calm", "low", "fps" } do
+	press(key)
+end
+press("back")
+press("how")
+press("back")
+press("garage")
+assert(saved.coins > 1000, "race winnings were not saved")
+press("kart_cloud")
+assert(saved.kart == "cloud" and saved.owned.cloud, "buying a kart did not stick")
+for _ = 1, 60 do
+	frame()
+end
+press("back")
+press("race")
+press("start")
+for _ = 1, 400 do
+	frame()
+end
+services.UserInputService.InputBegan:Fire({ KeyCode = roblox.Enum.KeyCode.P }, false)
+press("settings")
+press("back")
+press("resume")
+for _ = 1, 30 do
+	frame()
+end
+print(`coins {saved.coins}, driving {saved.kart}`)
 print("smoke test passed")
 process.exit(0)
