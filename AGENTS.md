@@ -3,6 +3,36 @@
 Roblox kart racer. Read `PROGRESS.md` first, then `docs/`.
 Source of truth for design: `Kart-Madness-Design-Plan.pdf`; `docs/` is its working copy.
 
+## Where things live
+| Folder | In Studio | Runs on | Holds |
+|---|---|---|---|
+| `src/server` | ServerScriptService.Server | server | races: bots, laps, items, results; later currency and saving |
+| `src/client` | StarterPlayer.StarterPlayerScripts.Client | player | input, own kart's driving, camera, HUD, track and kart visuals |
+| `src/shared` | ReplicatedStorage.Shared | both | rules as plain Luau, map layouts, tuning numbers, palette |
+| `tests` | not in the game | Lune | rule tests (`run.luau`), stand-in races (`smoke.luau`) |
+
+Nothing is in StarterGui: the HUD is built by `src/client/Hud.luau`. The mapping is `default.project.json`.
+
+| Shared module | Job | Client module | Job |
+|---|---|---|---|
+| Session | one race, as the server runs it | init.client | driving, camera, talks to the server |
+| Bot, Race, Items | bot drivers, laps, items | Input, Hud | controls, screen |
+| Track, Maps | road geometry, layouts | MapBuilder, Scenery | the 3D tracks |
+| Physics, Drift, Boost | driving rules | KartModel, ItemView | karts, item visuals |
+| Config, Palette | tuning, colors | | |
+
+## RemoteEvents
+The server creates them in `ReplicatedStorage.Remotes`. Add any new one to this table.
+
+| Name | Direction | Sends |
+|---|---|---|
+| RaceRequest | client to server | `start` map, difficulty, run / `pause` bool / `quit` / `rescue` / `item` |
+| KartState | client to server | x, y, z, yaw, velocity x, velocity z (30 a second) |
+| RaceState | server to client | run, snapshot (20 a second) |
+| RaceEvent | server to client | run, event: go, boost, spin, bump, hop, finish |
+
+The server checks everything a client sends. It never takes a lap, item, hit, time or coin from a client.
+
 ## Rules
 - Do one milestone at a time. Stop for the human to playtest before the next.
 - Anything not run in Studio is `DONE-UNVERIFIED`. Only the human's playtest makes it `DONE-TESTED`.

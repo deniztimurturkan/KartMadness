@@ -14,8 +14,8 @@
 
 ## Notes
 - The practice arena was removed; the three maps replace it (it is in git history at f5668ff).
-- The whole race runs on the client, including item hits. This breaks the "server decides item hits and
-  results" rule in AGENTS.md; move it to the server before M7 adds coins.
+- The server now runs the race (bots, laps, items, results); the client drives its own kart. Not yet
+  played in Studio. The server limits how fast a reported position can move, but does not check walls.
 - Playtest feedback applied, not yet re-tested: wider roads, sharp corners, harder bots, kart bumping,
   stronger boost view.
 - `tools\lune run tests/smoke` runs the client against a stand-in Roblox. It does not test physics or looks.

@@ -285,6 +285,66 @@ test("a gumball bounces off the edges and then disappears", function()
 	assert(most >= 1 and #state.balls == 0)
 end)
 
+local Session = require("../src/shared/Session")
+local lib = { Track = Track, Race = Race, Bot = Bot, Items = Items, Physics = Physics }
+
+local function session()
+	local state = 11
+	return Session.new(lib, Config, Maps.dunes, Bot.difficulties.zippy, function()
+		state = (state * 48271) % 2147483647
+		return state / 2147483647
+	end)
+end
+
+local function run(race, seconds)
+	local seen = {}
+	for _ = 1, math.round(seconds / DT) do
+		for _, event in Session.step(race, DT) do
+			seen[event.kind] = event
+		end
+	end
+	return seen
+end
+
+test("the server counts down, then starts", function()
+	local race = session()
+	local me = race.me
+	assert(not Session.report(race, me.x + 1, me.y, me.z, me.yaw, 0, 0), "moved during the countdown")
+	assert(run(race, 4).go and race.phase == "race")
+end)
+test("the server refuses positions no kart could reach", function()
+	local race = session()
+	run(race, 4)
+	local me = race.me
+	local x, z = me.x, me.z
+	assert(not Session.report(race, x + 400, me.y, z, me.yaw, 0, 0))
+	assert(not Session.report(race, 0 / 0, me.y, z, me.yaw, 0, 0))
+	assert(not Session.report(race, "1", me.y, z, me.yaw, 0, 0))
+	assert(not Session.report(race, x, me.y, z, nil, 0, 0), "a missing value got through")
+	assert(me.x == x)
+	run(race, 0.1)
+	assert(Session.report(race, x + 5, me.y, z, me.yaw, 70, 0) and me.x == x + 5)
+end)
+test("jumping about the lap does not count as racing it", function()
+	local race = session()
+	run(race, 4)
+	for _ = 1, 40 do
+		for _, fraction in { 0.05, 0.55, 0.95 } do
+			local x, y, z, yaw = Track.point(race.track, fraction * race.track.length, 0)
+			Session.report(race, x, y + 2, z, yaw, 0, 0)
+			run(race, DT)
+		end
+	end
+	assert(race.me.racer.lap == 0 and race.phase == "race")
+end)
+test("rescue puts the kart back on the road and out of play", function()
+	local race = session()
+	run(race, 4)
+	Session.rescue(race)
+	local _, _, side = Track.locate(race.track, race.me.x, race.me.z)
+	assert(math.abs(side) < 1 and race.me.away > 0)
+end)
+
 test("cutting the track gives no lap", function()
 	local racer = Race.new(800)
 	for _, s in { 790, 10, 790, 10, 450, 5 } do

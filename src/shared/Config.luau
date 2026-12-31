@@ -48,6 +48,8 @@ return {
 			{ 55, 0, 30, 15 },
 		},
 	},
+	-- What the server accepts from a player's device, and how often it reports back.
+	net = { maxSpeed = 170, slack = 15, snapshotRate = 20, reportRate = 30 },
 	surfaces = {
 		road = { speed = 1, grip = 9 },
 		sand = { speed = 0.7, grip = 8, drift = false },

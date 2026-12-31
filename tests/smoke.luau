@@ -1,4 +1,4 @@
--- Runs the real client code against a stand-in Roblox so typos and nil errors show up without Studio.
+-- Runs the real client and server code against a stand-in Roblox so errors show up without Studio.
 -- It checks properties and game flow, not physics or looks.
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
@@ -19,8 +19,36 @@ local function signal()
 	}
 end
 
-local EVENTS = { Activated = true, InputBegan = true, Changed = true }
+local EVENTS = {
+	Activated = true,
+	InputBegan = true,
+	Changed = true,
+	OnServerEvent = true,
+	OnClientEvent = true,
+}
 local wrap
+
+local localPlayer = nil
+
+-- Remote events copy their tables, as the real ones do.
+local function copy(value)
+	if type(value) ~= "table" then
+		return value
+	end
+	local made = {}
+	for key, item in value do
+		made[key] = copy(item)
+	end
+	return made
+end
+
+local function copies(...)
+	local list = table.pack(...)
+	for i = 1, list.n do
+		list[i] = copy(list[i])
+	end
+	return table.unpack(list, 1, list.n)
+end
 
 local function new(className: string)
 	return wrap(roblox.Instance.new(className), className)
@@ -68,7 +96,19 @@ function wrap(real, className)
 			return nil
 		end,
 		WaitForChild = function(_, name)
+			for _, child in children do
+				if child.Name == name then
+					return child
+				end
+			end
 			return new(name)
+		end,
+		FireServer = function(_, ...)
+			self.OnServerEvent:Fire(localPlayer, copies(...))
+		end,
+		FireClient = function(_, player, ...)
+			assert(player == localPlayer)
+			self.OnClientEvent:Fire(copies(...))
 		end,
 		children = function()
 			return children
@@ -125,9 +165,11 @@ end
 local keys = {}
 local preSimulation, renderStep = signal(), nil
 local players = new("Folder")
+local heartbeat = signal()
 local playerGui = nil
 local services = {
 	RunService = {
+		Heartbeat = heartbeat,
 		PreSimulation = preSimulation,
 		BindToRenderStep = function(_, _, _, callback)
 			renderStep = callback
@@ -152,6 +194,7 @@ local services = {
 	},
 	Lighting = new("Lighting"),
 	Players = {
+		PlayerRemoving = signal(),
 		LocalPlayer = {
 			WaitForChild = function()
 				playerGui = players
@@ -187,11 +230,25 @@ local function node(name: string, parent)
 end
 local shared = node("shared")
 local client = node("client")
-services.ReplicatedStorage = node("ReplicatedStorage")
-rawset(services.ReplicatedStorage, "Shared", shared)
-rawset(services.ReplicatedStorage, "WaitForChild", function()
-	return shared
-end)
+local stored = {} -- what the server puts in ReplicatedStorage
+services.ReplicatedStorage = {
+	Shared = shared,
+	children = function()
+		return stored
+	end,
+	WaitForChild = function(_, name)
+		if name == "Shared" then
+			return shared
+		end
+		for _, child in stored do
+			if child.Name == name then
+				return child
+			end
+		end
+		error("nothing named " .. name)
+	end,
+}
+localPlayer = services.Players.LocalPlayer
 
 local balls = {}
 local kartBall = nil
@@ -287,6 +344,14 @@ environment = {
 local Maps = require("../src/shared/Maps")
 local Track = require("../src/shared/Track")
 
+local serverEnv = table.clone(environment)
+serverEnv.workspace = {
+	FindFirstChild = function()
+		return nil
+	end,
+}
+luau.load(fs.readFile("src/server/init.server.luau"), { debugName = "server", environment = serverEnv })()
+
 local env = table.clone(environment)
 env.script = client
 luau.load(fs.readFile("src/client/init.client.luau"), { debugName = "client", environment = env })()
@@ -318,6 +383,7 @@ assert(KartModel)
 
 local function frame()
 	preSimulation:Fire(DT)
+	heartbeat:Fire(DT)
 	renderStep(DT)
 end
 

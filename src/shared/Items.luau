@@ -12,7 +12,7 @@ end
 
 -- rows: fractions of the lap that get a row of four boxes.
 function Items.new(Track, track, rows)
-	local state = { boxes = {}, bananas = {}, balls = {} }
+	local state = { boxes = {}, bananas = {}, balls = {}, nextId = 0 }
 	for _, fraction in rows do
 		for _, side in BOX_SIDES do
 			local x, y, z = Track.point(track, fraction * track.length, side * track.width / 2)
@@ -48,6 +48,7 @@ function Items.use(state, config, who: number, entity): string?
 		return nil
 	end
 	record.held = nil
+	state.nextId += 1
 	local fx, fz = -math.sin(entity.yaw), -math.cos(entity.yaw)
 	if kind == "shield" then
 		record.shield = config.shield.duration
@@ -58,6 +59,7 @@ function Items.use(state, config, who: number, entity): string?
 			z = entity.z - fz * 7,
 			owner = who,
 			age = 0,
+			id = state.nextId,
 		})
 	elseif kind == "gumball" then
 		local speed = math.max(entity.speed, 0) + config.gumball.speed
@@ -71,6 +73,7 @@ function Items.use(state, config, who: number, entity): string?
 			owner = who,
 			age = 0,
 			index = nil :: number?,
+			id = state.nextId,
 		})
 	end
 	return kind
