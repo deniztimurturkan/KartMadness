@@ -22,7 +22,7 @@ mint 0.6 s -> 0.8 s +30% / yellow 1.3 s -> 1.3 s +38% / pink 2.2 s -> 1.9 s +45%
 Normal steering is too wide for the sharp corners at full speed, so drifting is how you hold the inside.
 
 ## Bumping
-Karts that touch push apart. Closing faster than 6 studs/s throws both off each other.
+Karts collide as 7 x 7.4 stud rectangles and push apart. Closing faster than 6 studs/s throws both off each other.
 
 ## Surfaces
 Sand slows, mud slows a lot, ice slides, boost pads give a short burst.
@@ -39,9 +39,10 @@ Odds % (Berry/Banana/Gumball/Shield) 1st..8th:
 10/45/10/35, 15/35/25/25, 25/25/30/20, 30/20/30/20, 40/10/30/20, 45/5/30/20, 50/5/30/15, 55/0/30/15
 
 ## Maps (lap studs, road width, tightest radius) - changed after playtest, not the PDF outlines
+- Heights change only on straights, never in corners.
 - Sprinkle Dunes: 3440, 76, ~65. U hairpin, zigzag, sugar-cube chicane, 2 pads.
 - Gumdrop Jungle: 3598, 68, ~60. Serpentine, treetop bridge, 2 mud patches, stumps, 2 pads.
-- Frostfin Reef: 2865, 70, ~60. Ice floes, U hairpin, glass tunnel, iceberg slalom, 2 pads.
+- Frostfin Reef: 3665, 70, ~60. Ice floes, U hairpin, glass tunnel, iceberg slalom, 2 pads.
 All run counter-clockwise. Layouts are in `src/shared/Maps.luau`.
 
 ## Bots (Chill / Zippy / Zoomy)

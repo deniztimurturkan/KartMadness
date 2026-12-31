@@ -117,15 +117,23 @@ local function courseOf(map, track)
 	return course
 end
 
+test("kart outlines touch side by side and nose to tail", function()
+	local bump = Config.bump
+	local width, length = bump.halfWidth * 2, bump.halfLength * 2
+	assert(Physics.overlap(bump, 0, 0, 0, width + 0.1, 0, 0) == nil)
+	local nx, nz, depth = Physics.overlap(bump, 0, 0, 0, width - 1, 0, 0)
+	assert(nx == 1 and math.abs(nz) < 1e-6 and math.abs(depth - 1) < 1e-6)
+	assert(Physics.overlap(bump, 0, 0, 0, 0, -length - 0.1, 0) == nil)
+	local _, ahead = Physics.overlap(bump, 0, 0, 0, 0, -length + 1, 0)
+	assert(math.abs(ahead + 1) < 1e-6)
+	-- A kart turned sideways takes up its length across the road.
+	assert(Physics.overlap(bump, 0, 0, 0, width + 0.1, 0, math.pi / 2))
+end)
 test("only a fast hit throws karts apart", function()
 	local bump = Config.bump
-	assert(Physics.bump(bump, bump.distance + 1, 0, -50, 0) == nil)
-	local nx, _, overlap, throw = Physics.bump(bump, 4, 0, -1, 0)
-	assert(nx == 1 and overlap == bump.distance - 4 and throw == 0)
-	local _, _, _, hard = Physics.bump(bump, 4, 0, -20, 0)
-	assert(hard > 20)
-	local _, _, _, parting = Physics.bump(bump, 4, 0, 20, 0)
-	assert(parting == 0)
+	assert(Physics.bump(bump, 1, 0, -1, 0) == 0)
+	assert(Physics.bump(bump, 1, 0, -20, 0) > 20)
+	assert(Physics.bump(bump, 1, 0, 20, 0) == 0)
 end)
 test("normal steering cannot turn as tightly as a drift", function()
 	local steering = math.abs(Physics.yawRate(kart, drift, 1, kart.topSpeed, 0))
@@ -146,6 +154,19 @@ for _, id in Maps.order do
 		print(`  {id}: tightest radius {math.floor(tightest)}, steepest {math.round(steepest * 1000) / 10}%`)
 		assert(tightest > map.width / 2 + map.shoulder, "inner rail would fold: " .. tightest)
 		assert(steepest < 0.14, "too steep: " .. steepest)
+	end)
+	test(id .. ": corners are flat, so road slabs can't make ledges", function()
+		for i, sample in track.samples do
+			if sample.radius < 400 then
+				for _, offset in { -1, 1 } do
+					local other = track.samples[(i - 1 + offset) % track.count + 1]
+					assert(
+						math.abs(other.y - sample.y) < 0.05,
+						`slope in a corner at {sample.s / track.length}: {other.y - sample.y}`
+					)
+				end
+			end
+		end
 	end)
 	test(id .. ": road never crosses or touches itself", function()
 		local clear = map.width + map.shoulder * 2

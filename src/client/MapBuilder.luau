@@ -181,7 +181,8 @@ function MapBuilder.build(id: string, map)
 			local rail = strip(edge - 0.5, Vector2.new(1.4, 1.2), 2.4, theme.rail)
 			rail.CanQuery = false
 			-- A tall unseen wall behind the rail keeps karts on the track.
-			local wall = strip(edge - 0.5, Vector2.new(1, 8), 3.5, theme.rail)
+			-- Set in from the rail so the wheels, which reach past the ball, don't sink into it.
+			local wall = strip(edge - 2.6, Vector2.new(1, 8), 3.5, theme.rail)
 			wall.Transparency = 1
 			wall.CanQuery = false
 			if i % 3 == 0 then
@@ -211,8 +212,11 @@ function MapBuilder.build(id: string, map)
 	end
 
 	local function placed(fraction: number, side: number)
-		local x, y, z, yaw = Track.point(track, fraction * track.length, side * half)
-		return CFrame.new(x, y, z) * CFrame.Angles(0, yaw, 0)
+		-- Lies along the slope, so pads and puddles don't stick out of ramps.
+		local s = fraction * track.length
+		local x, y, z = Track.point(track, s, side * half)
+		local ax, ay, az = Track.point(track, s + 4, side * half)
+		return CFrame.lookAt(Vector3.new(x, y, z), Vector3.new(ax, ay, az))
 	end
 
 	-- Boost pads with chevrons.

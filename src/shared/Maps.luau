@@ -1,7 +1,8 @@
 -- Map layouts. corners are { x, z, radius } in studs (x east, z south), joined by straights and
 -- rounded to that radius, so a small radius is a sharp corner. The first corner has radius 0 and
 -- is the start line. Positions along the lap are fractions 0..1, `side` is -1 (left edge) to
--- 1 (right edge). heights are { fraction, studs } keys. boxes are rows of item boxes.
+-- 1 (right edge). heights are { fraction, studs } keys; keep every change of height on a
+-- straight, or the road slabs overlap into ledges. boxes are rows of item boxes.
 return {
 	order = { "dunes", "jungle", "reef" },
 	dunes = {
@@ -25,7 +26,7 @@ return {
 			{ 0, 450, 65 },
 			{ 0, 600, 110 },
 		},
-		heights = { { 0, 0 }, { 0.15, 0 }, { 0.3, 10 }, { 0.5, 2 }, { 0.7, 12 }, { 0.9, 0 } },
+		heights = { { 0, 0 }, { 0.186, 0 }, { 0.272, 12 }, { 0.6, 12 }, { 0.663, 0 } },
 		pads = { { 0.07, 0 }, { 0.24, -0.3 } },
 		ice = {},
 		mud = {},
@@ -55,7 +56,15 @@ return {
 			{ 0, 0, 75 },
 			{ 0, 700, 90 },
 		},
-		heights = { { 0, 0 }, { 0.2, 0 }, { 0.48, 28 }, { 0.62, 28 }, { 0.9, 0 } },
+		heights = {
+			{ 0, 0 },
+			{ 0.184, 0 },
+			{ 0.239, 14 },
+			{ 0.325, 14 },
+			{ 0.381, 28 },
+			{ 0.765, 28 },
+			{ 0.892, 0 },
+		},
 		pads = { { 0.05, 0 }, { 0.82, -0.3 } },
 		ice = {},
 		mud = { { 0.2, -0.4 }, { 0.86, 0.4 } },
@@ -71,26 +80,26 @@ return {
 		shoulder = 12,
 		shoulderSurface = "road",
 		corners = {
-			{ 300, 500, 0 },
-			{ 800, 500, 120 },
+			{ 300, 700, 0 },
+			{ 800, 700, 120 },
 			{ 800, 0, 90 },
 			{ 570, 0, 65 },
 			{ 570, 240, 65 },
 			{ 390, 240, 65 },
 			{ 390, 0, 65 },
-			{ 0, 0, 100 },
-			{ 0, 170, 60 },
-			{ 130, 250, 60 },
-			{ 0, 350, 60 },
-			{ 0, 500, 90 },
+			{ -200, 0, 100 },
+			{ -200, 170, 60 },
+			{ -70, 250, 60 },
+			{ -200, 350, 60 },
+			{ -200, 700, 90 },
 		},
-		heights = { { 0, 4 }, { 0.16, 4 }, { 0.36, -32 }, { 0.66, -32 }, { 0.86, 4 } },
-		pads = { { 0.1, 0 }, { 0.65, 0 } },
-		ice = { { 0.02, 0.09 }, { 0.62, 0.69 } },
+		heights = { { 0, 2 }, { 0.166, 2 }, { 0.279, -30 }, { 0.541, -30 }, { 0.641, 2 } },
+		pads = { { 0.07, 0 }, { 0.81, 0 } },
+		ice = { { 0.02, 0.09 }, { 0.9, 0.97 } },
 		mud = {},
 		blocks = { { 0.22, -0.4 }, { 0.24, 0.4 }, { 0.26, -0.4 }, { 0.28, 0.4 } },
-		boxes = { 0.05, 0.43, 0.67 },
-		tunnel = { 0.22, 0.8 },
+		boxes = { 0.05, 0.39, 0.82 },
+		tunnel = { 0.19, 0.63 },
 		bridge = nil,
 	},
 }

@@ -67,6 +67,7 @@ function Bot.new(profile, difficulty, random: () -> number)
 		y = 0,
 		z = 0,
 		yaw = 0,
+		steer = 0, -- -1 left to 1 right, for the front wheels
 		knockX = 0, -- velocity from being bumped, fades out
 		knockZ = 0,
 		index = nil :: number?,
@@ -142,6 +143,7 @@ function Bot.step(bot, Track, Physics, config, track, course, gap: number, rando
 	local wanted = math.atan2(-(x - bot.x), -(z - bot.z))
 	local difference = (wanted - bot.yaw + math.pi) % (2 * math.pi) - math.pi
 	local steer = math.clamp(-difference * 3, -1, 1)
+	bot.steer = steer
 	-- Bots turn as tightly as a drifting player can.
 	local agility = config.drift.turnRate + config.drift.steerInfluence
 	bot.yaw -= steer * agility * math.clamp(bot.speed / kart.fullTurnSpeed, 0, 1) * dt

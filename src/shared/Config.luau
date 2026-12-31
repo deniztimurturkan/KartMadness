@@ -25,8 +25,8 @@ return {
 		},
 	},
 	boostPad = { duration = 0.8, strength = 0.35 },
-	-- Karts closer than distance touch. Closing faster than speed throws both apart.
-	bump = { distance = 6, speed = 6, bounce = 0.9, kick = 14, decay = 3.5 },
+	-- Karts collide as rectangles this size. Closing faster than speed throws both apart.
+	bump = { halfWidth = 3.5, halfLength = 3.7, speed = 6, bounce = 0.9, kick = 14, decay = 3.5 },
 	items = {
 		boxReach = 4.5,
 		respawn = 5,

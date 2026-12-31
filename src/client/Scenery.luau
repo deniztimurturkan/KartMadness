@@ -278,6 +278,9 @@ end
 
 function Scenery.obstacle(make, id: string, at: CFrame)
 	local position = at.Position
+	-- Wider than the prop, so the kart's outline stops at it rather than the ball inside.
+	local shell = make.part(Vector3.new(10.5, 8, 10.5), at * CFrame.new(0, 4, 0), Palette.cream)
+	shell.Transparency = 1
 	if id == "dunes" then
 		make.part(Vector3.new(7, 4, 7), at * CFrame.new(0, 2, 0), Palette.cream)
 		make.decor(

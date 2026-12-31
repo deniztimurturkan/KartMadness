@@ -35,7 +35,7 @@ ball.Anchored = true
 ball.CustomPhysicalProperties = PhysicalProperties.new(1, 0, 0, 100, 100)
 ball.Parent = workspace
 
-local kart = KartModel.new()
+local kart = KartModel.new(nil, true)
 local hud = Hud.new(Maps, Bot.difficulties)
 local random = Random.new()
 local function roll(): number
@@ -345,11 +345,12 @@ local function bump()
 			local second = bots[j].driver
 			local avx, avz = velocityOf(first)
 			local bvx, bvz = velocityOf(second)
-			local nx, nz, overlap, throw =
-				Physics.bump(Config.bump, second.x - first.x, second.z - first.z, bvx - avx, bvz - avz)
+			local nx, nz, overlap =
+				Physics.overlap(Config.bump, first.x, first.z, first.yaw, second.x, second.z, second.yaw)
 			if nx then
 				first.x, first.z = first.x - nx * overlap / 2, first.z - nz * overlap / 2
 				second.x, second.z = second.x + nx * overlap / 2, second.z + nz * overlap / 2
+				local throw = Physics.bump(Config.bump, nx, nz, bvx - avx, bvz - avz)
 				if throw > 0 then
 					throwBot(a, -nx * throw, -nz * throw)
 					throwBot(bots[j], nx * throw, nz * throw)
@@ -362,17 +363,13 @@ local function bump()
 		end
 		local vx, vz = velocityOf(first)
 		local velocity = ball.AssemblyLinearVelocity
-		local nx, nz, overlap, throw = Physics.bump(
-			Config.bump,
-			ball.Position.X - first.x,
-			ball.Position.Z - first.z,
-			velocity.X - vx,
-			velocity.Z - vz
-		)
+		local nx, nz, overlap =
+			Physics.overlap(Config.bump, first.x, first.z, first.yaw, ball.Position.X, ball.Position.Z, yaw)
 		if nx then
 			local normal = Vector3.new(nx, 0, nz)
 			first.x, first.z = first.x - nx * overlap / 2, first.z - nz * overlap / 2
 			ball.CFrame += normal * overlap / 2
+			local throw = Physics.bump(Config.bump, nx, nz, velocity.X - vx, velocity.Z - vz)
 			if throw > 0 then
 				throwBot(a, -nx * throw, -nz * throw)
 				knock += normal * throw
@@ -545,6 +542,11 @@ RunService:BindToRenderStep("KartView", Enum.RenderPriority.Camera.Value, functi
 		records[i + 1], places[i + 1] = rival.record, rival.kart.model:GetPivot().Position
 	end
 	itemView.update(items, records, places, dt)
+	-- Wheels roll with speed and the front pair turns with the steering.
+	kart.animate(forwardSpeed, math.clamp(-turn / 2, -1, 1), dt)
+	for _, rival in bots do
+		rival.kart.animate(rival.driver.speed, rival.driver.steer, dt)
+	end
 	for i, rival in bots do
 		local driver = rival.driver
 		local at = Vector3.new(driver.x, driver.y + RADIUS, driver.z)

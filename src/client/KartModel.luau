@@ -56,13 +56,37 @@ local TERRAIN = {
 	},
 }
 
+local WHEEL_RADIUS = 1.1
+local ACROSS = CFrame.Angles(0, math.pi / 2, 0)
+
 -- body: kart color. critter: the driver's color. tuft: what sits on the driver's head.
-function KartModel.new(style: { body: Color3, critter: Color3, tuft: string }?)
+-- Every piece is its own named model. detailed outlines each one; otherwise the kart is outlined
+-- as a whole (Roblox only draws about 30 outlines at once).
+function KartModel.new(style: { body: Color3, critter: Color3, tuft: string }?, detailed: boolean?)
 	local look = style or { body = Palette.apricot, critter = Palette.cream, tuft = "ears" }
 	local model = Instance.new("Model")
 	model.Name = "Kart"
 
+	local function outline(target: Instance)
+		local line = Instance.new("Highlight")
+		line.FillTransparency = 1
+		line.OutlineColor = Palette.plum
+		line.DepthMode = Enum.HighlightDepthMode.Occluded
+		line.Parent = target
+	end
+
+	local function group(name: string): Model
+		local made = Instance.new("Model")
+		made.Name = name
+		made.Parent = model
+		if detailed then
+			outline(made)
+		end
+		return made
+	end
+
 	-- The root sits where the ball's centre is, 2 studs above the ground.
+	local parent: Instance = model
 	local function add(size: Vector3, offset: CFrame, color: Color3, shape: Enum.PartType?): Part
 		local p = Instance.new("Part")
 		p.Anchored = true
@@ -76,7 +100,7 @@ function KartModel.new(style: { body: Color3, critter: Color3, tuft: string }?)
 		p.CFrame = offset
 		p.Color = color
 		p.Material = Enum.Material.SmoothPlastic
-		p.Parent = model
+		p.Parent = parent
 		return p
 	end
 	local function ball(diameter: number, position: Vector3, color: Color3)
@@ -88,37 +112,95 @@ function KartModel.new(style: { body: Color3, critter: Color3, tuft: string }?)
 	model.PrimaryPart = root
 
 	local trim = look.body:Lerp(Palette.cream, 0.55)
-	local across = CFrame.Angles(0, math.pi / 2, 0)
-	add(Vector3.new(4.4, 1.2, 6), CFrame.new(0, -0.6, 0), look.body)
-	-- rounded nose, tail bumper and side pods
-	add(Vector3.new(4.4, 1.3, 1.3), CFrame.new(0, -0.6, -3), trim, Enum.PartType.Cylinder)
-	add(Vector3.new(4.8, 1, 1), CFrame.new(0, -0.8, 3.1), Palette.plum, Enum.PartType.Cylinder)
+
+	parent = group("Chassis")
+	add(Vector3.new(4, 1.1, 5.8), CFrame.new(0, -0.6, 0), look.body)
 	for _, side in { -1, 1 } do
-		add(
-			Vector3.new(3.4, 1.1, 1.1),
-			CFrame.new(side * 2.2, -0.5, 0) * across,
-			trim,
-			Enum.PartType.Cylinder
-		)
+		add(Vector3.new(3.2, 1.1, 1.1), CFrame.new(side * 2, -0.5, 0) * ACROSS, trim, Enum.PartType.Cylinder)
 	end
-	add(Vector3.new(3, 1.6, 0.8), CFrame.new(0, 0.6, 2.2), trim)
-	add(
-		Vector3.new(0.3, 1.4, 1.4),
-		CFrame.new(0, 0.6, -1.1) * across * CFrame.Angles(0, 0, -0.5),
-		Palette.plum,
-		Enum.PartType.Cylinder
-	)
 	for _, chip in { Vector3.new(-1.2, 0.05, -2), Vector3.new(1.3, 0.05, -2.4), Vector3.new(0.2, 0.05, -1.8) } do
 		ball(0.6, chip, Palette.cocoa)
 	end
-	for _, x in { -2.6, 2.6 } do
-		for _, z in { -2.4, 2.2 } do
-			add(Vector3.new(1, 2.1, 2.1), CFrame.new(x, -1, z), Palette.plum, Enum.PartType.Cylinder)
-			add(Vector3.new(1.15, 0.9, 0.9), CFrame.new(x, -1, z), Palette.cream, Enum.PartType.Cylinder)
-		end
+
+	parent = group("FrontBumper")
+	add(Vector3.new(4.6, 1.1, 1.1), CFrame.new(0, -0.7, -3.3), trim, Enum.PartType.Cylinder)
+	for _, side in { -1, 1 } do
+		ball(0.8, Vector3.new(side * 1.5, -0.1, -3.1), Palette.butter) -- headlights
 	end
 
-	-- the driver
+	parent = group("RearBumper")
+	add(Vector3.new(5, 0.9, 0.9), CFrame.new(0, -0.8, 3.3), Palette.plum, Enum.PartType.Cylinder)
+	for _, side in { -1, 1 } do
+		add(
+			Vector3.new(1.4, 0.6, 0.6),
+			CFrame.new(side * 1.2, -0.1, 3.4) * CFrame.Angles(0, math.pi / 2, 0),
+			Palette.lavender,
+			Enum.PartType.Cylinder
+		) -- exhausts
+	end
+
+	parent = group("Seat")
+	add(Vector3.new(3, 1.6, 0.7), CFrame.new(0, 0.6, 2.2), trim)
+
+	parent = group("SteeringWheel")
+	add(
+		Vector3.new(0.3, 1.4, 1.4),
+		CFrame.new(0, 0.6, -1.1) * ACROSS * CFrame.Angles(0, 0, -0.5),
+		Palette.plum,
+		Enum.PartType.Cylinder
+	)
+	add(Vector3.new(0.25, 0.25, 1.2), CFrame.new(0, 0.2, -1.4) * CFrame.Angles(0.6, 0, 0), Palette.cocoa)
+
+	local wheels = {}
+	for _, spot in
+		{
+			{ name = "WheelFrontLeft", x = -2.9, z = -2.4, front = true },
+			{ name = "WheelFrontRight", x = 2.9, z = -2.4, front = true },
+			{ name = "WheelRearLeft", x = -2.9, z = 2.3, front = false },
+			{ name = "WheelRearRight", x = 2.9, z = 2.3, front = false },
+		}
+	do
+		local wheel = group(spot.name)
+		parent = wheel
+		local centre = CFrame.new(spot.x, -0.95, spot.z)
+		local hub = add(Vector3.one * 0.4, centre, Palette.plum)
+		hub.Transparency = 1
+		wheel.PrimaryPart = hub
+		local outer = math.sign(spot.x)
+		add(Vector3.new(1.2, 2.2, 2.2), centre, Palette.plum, Enum.PartType.Cylinder) -- tyre
+		add(
+			Vector3.new(0.2, 1.4, 1.4),
+			centre * CFrame.new(outer * 0.62, 0, 0),
+			Palette.cream,
+			Enum.PartType.Cylinder
+		) -- rim
+		for spoke = 0, 1 do
+			add(
+				Vector3.new(0.15, 1.3, 0.25),
+				centre * CFrame.new(outer * 0.75, 0, 0) * CFrame.Angles(spoke * math.pi / 2, 0, 0),
+				look.body
+			)
+		end
+		ball(0.45, (centre * CFrame.new(outer * 0.75, 0, 0)).Position, Palette.butter)
+		for tread = 0, 7 do
+			add(
+				Vector3.new(1.3, 0.2, 0.35),
+				centre * CFrame.Angles(tread * math.pi / 4, 0, 0) * CFrame.new(0, WHEEL_RADIUS, 0),
+				Palette.cocoa
+			)
+		end
+		-- The axle stays put while the wheel turns on it.
+		parent = model
+		add(
+			Vector3.new(1.2, 0.35, 0.35),
+			CFrame.new(spot.x - outer * 1, -0.95, spot.z),
+			Palette.lavender,
+			Enum.PartType.Cylinder
+		)
+		table.insert(wheels, { model = wheel, offset = centre, front = spot.front })
+	end
+
+	parent = group("Driver")
 	ball(2.8, Vector3.new(0, 1.2, 0.8), look.critter)
 	for _, side in { -1, 1 } do
 		if look.tuft == "ears" then
@@ -142,8 +224,12 @@ function KartModel.new(style: { body: Color3, critter: Color3, tuft: string }?)
 		ball(0.8, Vector3.new(0, 2.8, 0.8), Palette.bubblegum)
 	end
 
+	if not detailed then
+		outline(model)
+	end
+
 	local sparks, sparkles, dust = {}, {}, {}
-	for _, x in { -2.6, 2.6 } do
+	for _, x in { -2.9, 2.9 } do
 		local attachment = Instance.new("Attachment")
 		attachment.Position = Vector3.new(x, -1.7, 2.8)
 		attachment.Parent = root
@@ -178,6 +264,19 @@ function KartModel.new(style: { body: Color3, critter: Color3, tuft: string }?)
 	end
 
 	local kart = { model = model }
+
+	local rolled = 0
+	-- Call after moving the kart. steer: -1 left to 1 right.
+	function kart.animate(speed: number, steer: number, dt: number)
+		rolled = (rolled + speed * dt / WHEEL_RADIUS) % (math.pi * 2)
+		local base = model:GetPivot()
+		for _, wheel in wheels do
+			local turned = if wheel.front then -steer * 0.45 else 0
+			wheel.model:PivotTo(
+				base * wheel.offset * CFrame.Angles(0, turned, 0) * CFrame.Angles(-rolled, 0, 0)
+			)
+		end
+	end
 
 	-- nil hides the sparks (not drifting).
 	function kart.setSparks(tier: number?)

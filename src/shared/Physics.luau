@@ -45,24 +45,43 @@ function Physics.yawRate(kart, drift, steer: number, speed: number, driftDirecti
 	return -steer * kart.turnRate * authority
 end
 
--- Two karts: (dx, dz) points from the first to the second, (vx, vz) is the second's velocity
--- minus the first's. Returns the unit normal, how far they overlap, and the speed each is thrown
--- at (0 for a gentle touch). Returns nil when they are apart.
-function Physics.bump(config, dx: number, dz: number, vx: number, vz: number)
-	local distance = math.sqrt(dx * dx + dz * dz)
-	if distance >= config.distance then
-		return nil
+-- Do two kart outlines overlap? Each kart is a rectangle at (x, z) facing yaw. Returns the unit
+-- normal from the first to the second and how deep they overlap, or nil when they are apart.
+function Physics.overlap(config, ax: number, az: number, ayaw: number, bx: number, bz: number, byaw: number)
+	local dx, dz = bx - ax, bz - az
+	local forwards = { { -math.sin(ayaw), -math.cos(ayaw) }, { -math.sin(byaw), -math.cos(byaw) } }
+	local depth, nx, nz = math.huge, 0, 0
+	-- Rectangles are apart if any of their side directions separates them.
+	for _, f in forwards do
+		for _, axis in { f, { -f[2], f[1] } } do
+			local reach = 0
+			for _, g in forwards do
+				local along = math.abs(axis[1] * g[1] + axis[2] * g[2])
+				local across = math.abs(axis[2] * g[1] - axis[1] * g[2])
+				reach += along * config.halfLength + across * config.halfWidth
+			end
+			local apart = dx * axis[1] + dz * axis[2]
+			local overlap = reach - math.abs(apart)
+			if overlap <= 0 then
+				return nil
+			end
+			if overlap < depth then
+				local sign = if apart < 0 then -1 else 1
+				depth, nx, nz = overlap, axis[1] * sign, axis[2] * sign
+			end
+		end
 	end
-	local nx, nz = 1, 0
-	if distance > 0.01 then
-		nx, nz = dx / distance, dz / distance
-	end
+	return nx, nz, depth
+end
+
+-- How fast each kart is thrown off after touching. (nx, nz) is the normal from the first to the
+-- second and (vx, vz) is the second's velocity minus the first's. 0 for a gentle touch.
+function Physics.bump(config, nx: number, nz: number, vx: number, vz: number): number
 	local closing = -(vx * nx + vz * nz)
-	local throw = 0
 	if closing > config.speed then
-		throw = closing * (1 + config.bounce) / 2 + config.kick
+		return closing * (1 + config.bounce) / 2 + config.kick
 	end
-	return nx, nz, config.distance - distance, throw
+	return 0
 end
 
 return Physics
