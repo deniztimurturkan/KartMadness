@@ -12,11 +12,12 @@ local MapBuilder = {}
 
 local THEMES = {
 	dunes = {
-		road = Palette.cream,
-		shoulder = Palette.peach,
-		floor = Palette.apricot,
+		-- A near-white road glares, so the dunes road is a warmer, deeper shade.
+		road = Palette.peach:Lerp(Palette.cocoa, 0.18),
+		shoulder = Palette.bubblegum,
+		floor = Palette.apricot:Lerp(Palette.cocoa, 0.12),
 		rail = Palette.blush,
-		clock = 17.2,
+		clock = 16.6,
 		ambient = Color3.fromRGB(160, 125, 135),
 		haze = Palette.blush,
 		density = 0.28,
@@ -49,11 +50,11 @@ local CANDY_THEME = {
 	shoulder = Color3.fromRGB(224, 74, 112),
 	floor = Color3.fromRGB(238, 160, 176),
 	rail = Palette.blush,
-	clock = 10.5,
-	ambient = Color3.fromRGB(178, 150, 165),
+	clock = 15.8, -- low afternoon sun, for long shadows
+	ambient = Color3.fromRGB(150, 120, 145),
 	haze = Color3.fromRGB(250, 212, 224),
 	density = 0.3,
-	softness = 0.65,
+	softness = 0.2,
 }
 
 local function inside(range, fraction: number): boolean
@@ -61,37 +62,42 @@ local function inside(range, fraction: number): boolean
 end
 
 local function light(theme)
-	Lighting.ClockTime = theme.clock
-	Lighting.ShadowSoftness = theme.softness or 0.2
-	Lighting.Brightness = 2.2
-	Lighting.Ambient = theme.ambient
-	Lighting.OutdoorAmbient = theme.ambient:Lerp(Palette.cream, 0.3)
-	Lighting.EnvironmentDiffuseScale = 0.4
-
-	for _, name in { "KartAtmosphere", "KartColor", "KartBloom" } do
-		local old = Lighting:FindFirstChild(name)
-		if old then
-			old:Destroy()
+	-- A published place can carry its own glow and haze, which would stack on top of ours.
+	for _, child in Lighting:GetChildren() do
+		if child:IsA("PostEffect") or child:IsA("Atmosphere") then
+			child:Destroy()
 		end
 	end
+
+	Lighting.ClockTime = theme.clock
+	Lighting.ShadowSoftness = theme.softness or 0.15
+	Lighting.Brightness = 2
+	Lighting.ExposureCompensation = -0.35
+	-- Shade is what makes shapes read, so the light that fills it in stays low and cool.
+	local shade = theme.ambient:Lerp(Palette.plum, 0.35)
+	Lighting.Ambient = shade:Lerp(Palette.ink, 0.35)
+	Lighting.OutdoorAmbient = shade
+	Lighting.EnvironmentDiffuseScale = 0.15
+	Lighting.EnvironmentSpecularScale = 0.3
+
 	local atmosphere = Instance.new("Atmosphere")
 	atmosphere.Name = "KartAtmosphere"
-	atmosphere.Density = theme.density
+	atmosphere.Density = theme.density * 0.8
 	atmosphere.Color = theme.haze
 	atmosphere.Decay = theme.haze:Lerp(Palette.lavender, 0.5)
-	atmosphere.Haze = 1.2
+	atmosphere.Haze = 0.4
 	atmosphere.Parent = Lighting
 
 	local color = Instance.new("ColorCorrectionEffect")
 	color.Name = "KartColor"
-	color.Saturation = 0.12
-	color.Contrast = 0.04
+	color.Saturation = 0.15
+	color.Contrast = 0.12
 	color.Parent = Lighting
 
 	local bloom = Instance.new("BloomEffect")
 	bloom.Name = "KartBloom"
-	bloom.Intensity = 0.35
-	bloom.Threshold = 1.6
+	bloom.Intensity = 0.15
+	bloom.Threshold = 2.4
 	bloom.Parent = Lighting
 end
 

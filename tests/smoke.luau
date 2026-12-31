@@ -79,6 +79,9 @@ function wrap(real, className)
 		Destroy = function()
 			self.Parent = nil
 		end,
+		GetChildren = function()
+			return table.clone(children)
+		end,
 		ClearAllChildren = function()
 			table.clear(children)
 		end,

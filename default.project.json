@@ -5,6 +5,9 @@
     "Players": {
       "$properties": { "CharacterAutoLoads": false }
     },
+    "Lighting": {
+      "$properties": { "Technology": "ShadowMap", "GlobalShadows": true }
+    },
     "ReplicatedStorage": {
       "Shared": { "$path": "src/shared" },
       "Assets": { "$path": "art/roblox" }
